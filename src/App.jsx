@@ -11,6 +11,7 @@ import {
   Copy,
   Check,
   Users,
+  User,
   Wrench,
   Disc,
   Timer,
@@ -28,6 +29,7 @@ import {
   LayoutGrid,
   Car,
   Calculator,
+  Trophy,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 
@@ -1226,6 +1228,7 @@ function normalizeMultiCarPayload(raw) {
       activeCarId,
       cars: normalizedCars,
       eventSignups: raw.eventSignups || {},
+      raceHistory: raw.raceHistory || { driverTotals: {}, races: [] },
     };
   }
 
@@ -1279,6 +1282,7 @@ function normalizeMultiCarPayload(raw) {
     activeCarId: 'car-1',
     cars: { 'car-1': car1 },
     eventSignups: raw.eventSignups || {},
+    raceHistory: raw.raceHistory || { driverTotals: {}, races: [] },
   };
 }
 
@@ -2281,6 +2285,145 @@ const FreeNumericInput = React.forwardRef(function FreeNumericInput(
   );
 });
 
+function PitScenarioIcons({ scenarioId }) {
+  const tireCount = getTireCountForScenario(scenarioId);
+  const hasSwap =
+    scenarioId === 'driver_swap_only' ||
+    scenarioId === 'swap_fuel' ||
+    scenarioId === '2_tires_swap_fuel' ||
+    scenarioId === '4_tires_swap_fuel';
+  const hasFuel = scenarioId !== 'driver_swap_only';
+
+  return (
+    <span className="inline-flex items-center gap-1">
+      {tireCount > 0 && (
+        <span
+          className="inline-flex items-center gap-0.5"
+          title={`${tireCount} pneus`}
+        >
+          {Array.from({ length: tireCount }).map((_, i) => (
+            <Disc
+              key={i}
+              className={`h-3 w-3 shrink-0 ${
+                tireCount === 4 ? 'text-emerald-300' : 'text-amber-300'
+              }`}
+            />
+          ))}
+        </span>
+      )}
+      {hasSwap && <User className="h-3.5 w-3.5 shrink-0 text-sky-300" title="Troca de Piloto" />}
+      {hasFuel && <Fuel className="h-3.5 w-3.5 shrink-0 text-[#eab308]" title="Abastecer" />}
+    </span>
+  );
+}
+
+function PitScenarioPicker({
+  value,
+  onChange,
+  row,
+  params,
+  stintMode,
+  compact = false,
+}) {
+  const [open, setOpen] = useState(false);
+  const pickerRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleClickOutside(e) {
+      if (pickerRef.current && !pickerRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [open]);
+
+  const currentLabel = PIT_SCENARIOS.find((p) => p.id === value)?.label || '';
+
+  return (
+    <div className="relative inline-block" ref={pickerRef}>
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        title={currentLabel}
+        className={`inline-flex items-center gap-1.5 rounded-md border bg-[#0f172a] transition-colors cursor-pointer ${
+          compact ? 'px-2 py-1' : 'px-2.5 py-1'
+        } ${
+          stintMode === 'planning'
+            ? 'border-indigo-500/40 hover:border-indigo-400'
+            : 'border-amber-500/35 hover:border-[#eab308]'
+        }`}
+      >
+        <PitScenarioIcons scenarioId={value} />
+        <ChevronDown className="h-3 w-3 text-slate-400 shrink-0" />
+      </button>
+
+      {open && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-1.5 sm:block sm:bg-transparent sm:p-0"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpen(false);
+          }}
+        >
+          <div className="w-60 sm:w-52 rounded-xl sm:rounded-lg border border-slate-600 bg-[#0f172a] p-2 shadow-2xl space-y-1">
+            <div className="flex items-center justify-between px-1.5 pb-1 border-b border-[#334155] sm:hidden">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                Cenário de Pitstop
+              </span>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {PIT_SCENARIOS.map((sc, idx) => {
+              const active = sc.id === value;
+              const sec = calculatePitStopDetails({
+                scenarioId: sc.id,
+                params,
+                carClass: params.carClass || 'LMGT3',
+                nextStintLaps: row.nextStintLaps,
+                remainingFuelL: row.remainingFuelL,
+                remainingEnergyPct: row.remainingEnergyPct,
+                hasDriverSwap: row.hasDriverSwap,
+                fillToMax: row.fillToMax,
+              }).stationarySec;
+              return (
+                <React.Fragment key={sc.id}>
+                  <button
+                    type="button"
+                    title={sc.label}
+                    onClick={() => {
+                      onChange(sc.id);
+                      setOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 sm:py-1.5 text-xs transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-amber-500/20 border border-amber-500/50 text-white'
+                        : 'hover:bg-[#1e293b] text-slate-200 border border-transparent'
+                    }`}
+                  >
+                    <PitScenarioIcons scenarioId={sc.id} />
+                    <span className="font-mono text-[11px] font-bold text-amber-300 tabular-nums">
+                      {sec.toFixed(1)}s
+                    </span>
+                  </button>
+                  {(idx === 1 || idx === 3 || idx === 5) && (
+                    <div className="my-1 border-t border-[#334155]" />
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * Splits an HH:MM string into separate Hour and Minute numeric inputs.
  */
@@ -2495,6 +2638,11 @@ export default function App() {
   const [eventSignups, setEventSignups] = useState(
     () => initialStateRef.current.eventSignups || {}
   );
+  const [raceHistory, setRaceHistory] = useState(
+    () => initialStateRef.current.raceHistory || { driverTotals: {}, races: [] }
+  );
+  const [rankingTab, setRankingTab] = useState('current');
+  const [showRaceRankingModal, setShowRaceRankingModal] = useState(false);
 
   const activeCar = useMemo(
     () => cars[activeCarId] || cars[carOrder[0]] || createDefaultCarState('car-1', true),
@@ -2668,6 +2816,7 @@ export default function App() {
     activeCarId,
     cars,
     eventSignups,
+    raceHistory,
   });
 
   const applyNormalizedState = (normalized, preserveActiveCar = false) => {
@@ -2682,6 +2831,9 @@ export default function App() {
     if (normalized.eventSignups) {
       setEventSignups(normalized.eventSignups);
     }
+    if (normalized.raceHistory) {
+      setRaceHistory(normalized.raceHistory);
+    }
   };
 
   useEffect(() => {
@@ -2695,6 +2847,7 @@ export default function App() {
           activeCarId,
           cars,
           eventSignups,
+          raceHistory,
         })
       );
     } catch {
@@ -2705,7 +2858,7 @@ export default function App() {
     } catch {
       // ignore quota errors
     }
-  }, [eventConfig, carOrder, activeCarId, cars, eventSignups]);
+  }, [eventConfig, carOrder, activeCarId, cars, eventSignups, raceHistory]);
 
   // Supabase Realtime Subscription (when configured and live room enabled)
   useEffect(() => {
@@ -2852,6 +3005,7 @@ export default function App() {
     activeCarId,
     cars,
     eventSignups,
+    raceHistory,
     liveRoomEnabled,
     syncStatus,
     roomPin,
@@ -3783,7 +3937,7 @@ export default function App() {
     const el = mobilePagerRef.current;
     if (!el || !el.clientWidth) return;
     const idx = Math.round(el.scrollLeft / el.clientWidth);
-    if (idx !== mobilePage && idx >= 0 && idx <= 2) {
+    if (idx !== mobilePage && idx >= 0 && idx <= 3) {
       setMobilePage(idx);
     }
   };
@@ -4003,6 +4157,99 @@ export default function App() {
   const raceStints = useMemo(() => schedule.filter((r) => r.type === 'race'), [schedule]);
   const raceStintCount = raceStints.length;
   const totalEstimatedLaps = raceStints.reduce((acc, r) => acc + r.laps, 0);
+
+  // Driver Ranking strictly from Modo Corrida (never Modo Plano)
+  const liveRaceRanking = useMemo(() => {
+    const map = new Map();
+    carOrder.forEach((cid) => {
+      const car = cars[cid];
+      if (!car || car.raceStintOverrides === null) return;
+      const carTel = computeCarTelemetry(eventConfig, car.carParams || DEFAULT_CAR_PARAMS);
+      const carSched = computeCarSchedule({
+        eventConfig,
+        car,
+        stintMode: 'race',
+        telemetry: carTel,
+      });
+      carSched
+        .filter((r) => r.type === 'race' && r.driver && r.driver !== 'ND')
+        .forEach((r) => {
+          const prev = map.get(r.driver) || { driver: r.driver, laps: 0, stints: 0 };
+          prev.laps += r.laps || 0;
+          prev.stints += 1;
+          map.set(r.driver, prev);
+        });
+    });
+    return Array.from(map.values()).sort((a, b) => b.laps - a.laps || b.stints - a.stints);
+  }, [carOrder, cars, eventConfig]);
+
+  const savedRaceRanking = useMemo(() => {
+    const totals = raceHistory?.driverTotals || {};
+    const map = new Map();
+    DRIVERS.filter((d) => d !== 'ND' && !d.startsWith('Convidado')).forEach((driver) => {
+      const stats = totals[driver];
+      map.set(driver, {
+        driver,
+        laps: Number(stats?.laps) || 0,
+        stints: Number(stats?.stints) || 0,
+      });
+    });
+    Object.entries(totals).forEach(([driver, stats]) => {
+      if (!driver || driver === 'ND' || driver.startsWith('Convidado') || map.has(driver)) return;
+      const laps = Number(stats?.laps) || 0;
+      const stints = Number(stats?.stints) || 0;
+      if (laps > 0 || stints > 0) {
+        map.set(driver, { driver, laps, stints });
+      }
+    });
+    return Array.from(map.values()).sort(
+      (a, b) => b.laps - a.laps || b.stints - a.stints || a.driver.localeCompare(b.driver)
+    );
+  }, [raceHistory]);
+
+  const recordCurrentRaceToHistory = () => {
+    if (liveRaceRanking.length === 0) {
+      showToast('Sem dados no Modo Corrida para gravar.', 'warning');
+      return;
+    }
+    const totalLaps = liveRaceRanking.reduce((acc, d) => acc + d.laps, 0);
+    const totalStints = liveRaceRanking.reduce((acc, d) => acc + d.stints, 0);
+    setRaceHistory((prev) => {
+      const nextTotals = { ...(prev?.driverTotals || {}) };
+      liveRaceRanking.forEach((d) => {
+        const cur = nextTotals[d.driver] || { laps: 0, stints: 0 };
+        nextTotals[d.driver] = {
+          laps: (cur.laps || 0) + d.laps,
+          stints: (cur.stints || 0) + d.stints,
+        };
+      });
+      const entry = {
+        id: `${Date.now()}`,
+        date: params.raceDate || new Date().toISOString().slice(0, 10),
+        circuit: selectedCircuit.name,
+        totalLaps,
+        totalStints,
+      };
+      return {
+        driverTotals: nextTotals,
+        races: [entry, ...(prev?.races || [])].slice(0, 30),
+      };
+    });
+    showToast(`Corrida gravada (${totalLaps} voltas, ${totalStints} stints)!`, 'success');
+  };
+
+  const clearRaceHistory = () => {
+    setConfirmDialog({
+      title: 'Limpar Histórico de Corridas',
+      message: 'Deseja apagar todos os registros salvos no histórico de voltas e stints?',
+      confirmLabel: 'Limpar Histórico',
+      tone: 'red',
+      onConfirm: () => {
+        setRaceHistory({ driverTotals: {}, races: [] });
+        showToast('Histórico de corridas limpo.', 'warning');
+      },
+    });
+  };
 
   const fuelSaveInsights = useMemo(() => {
     const totalRaceSec = Math.max(60, parseDurationHHMMToMinutes(eventConfig.raceDurationStr) * 60);
@@ -4591,6 +4838,21 @@ export default function App() {
               <div className={`inline-flex ${isPinLocked ? 'opacity-40 pointer-events-none' : ''}`}>
                 <StintModeToggleSwitch mode={stintMode} onToggle={handleToggleStintMode} />
               </div>
+
+              <button
+                type="button"
+                disabled={isPinLocked}
+                onClick={() => setShowRaceRankingModal(true)}
+                title="Ranking de Pilotos (Modo Corrida)"
+                className={`hidden lg:inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-all ${
+                  isPinLocked
+                    ? 'border-[#334155] bg-[#1e293b]/50 text-slate-400 opacity-40 pointer-events-none'
+                    : 'border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 cursor-pointer'
+                }`}
+              >
+                <Trophy className="h-3.5 w-3.5" />
+                <span>Ranking</span>
+              </button>
 
               <button
                 type="button"
@@ -5861,40 +6123,14 @@ export default function App() {
                                   • {row.pitStationarySec.toFixed(1)}s
                                 </span>
                               </div>
-                              <select
+                              <PitScenarioPicker
                                 value={row.pitScenario}
-                                onChange={(e) =>
-                                  updateRaceStint(row.stintNum, 'pitScenario', e.target.value)
-                                }
-                                className={`shrink-0 max-w-[128px] rounded border bg-[#0f172a] px-1.5 py-0.5 text-[10px] text-slate-100 focus:outline-none ${stintMode === 'planning'
-                                  ? 'border-indigo-500/40 focus:border-indigo-400'
-                                  : 'border-amber-500/35 focus:border-[#eab308]'
-                                  }`}
-                              >
-                                {PIT_SCENARIOS.map((sc, idx) => (
-                                  <React.Fragment key={sc.id}>
-                                    <option value={sc.id}>
-                                      {sc.label} (
-                                      {calculatePitStopDetails({
-                                        scenarioId: sc.id,
-                                        params,
-                                        carClass: params.carClass || 'LMGT3',
-                                        nextStintLaps: row.nextStintLaps,
-                                        remainingFuelL: row.remainingFuelL,
-                                        remainingEnergyPct: row.remainingEnergyPct,
-                                        hasDriverSwap: row.hasDriverSwap,
-                                        fillToMax: row.fillToMax,
-                                      }).stationarySec.toFixed(1)}
-                                      s)
-                                    </option>
-                                    {(idx === 1 || idx === 3 || idx === 5) && (
-                                      <option disabled className="text-slate-500">
-                                        ────────────────────
-                                      </option>
-                                    )}
-                                  </React.Fragment>
-                                ))}
-                              </select>
+                                onChange={(val) => updateRaceStint(row.stintNum, 'pitScenario', val)}
+                                row={row}
+                                params={params}
+                                stintMode={stintMode}
+                                compact={true}
+                              />
                             </div>
                             {stintMode === 'race' && (
                               <CheckeredStripButton
@@ -5927,7 +6163,19 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <div className="border-t border-[#334155] bg-slate-800/60 p-3">
+                  <div className="border-t border-[#334155] bg-slate-800/60 p-3 space-y-2">
+                    <button
+                      type="button"
+                      disabled={liveRaceRanking.length === 0}
+                      onClick={recordCurrentRaceToHistory}
+                      className={`w-full rounded-lg border px-3 py-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+                        liveRaceRanking.length === 0
+                          ? 'border-[#334155] bg-[#0f172a]/50 text-slate-500 opacity-50 pointer-events-none'
+                          : 'border-emerald-500/40 bg-emerald-500/15 text-[#22c55e] hover:bg-emerald-500/25 cursor-pointer'
+                      }`}
+                    >
+                      Finalizar Corrida (Gravar)
+                    </button>
                     <button
                       type="button"
                       onClick={handleClearRace}
@@ -6020,6 +6268,71 @@ export default function App() {
               </div>
 
               <div ref={mobileCalendarRef}>{calendarCard}</div>
+            </div>
+
+            {/* PAGE 4 (SWIPE LEFT 2x FROM CENTER): DRIVER RACE RANKING (HISTÓRICO MODO CORRIDA) */}
+            <div className="w-full shrink-0 snap-start px-4 py-4 space-y-4">
+              <div className="rounded-xl border border-[#334155] bg-[#1e293b] p-4 space-y-3">
+                <div className="flex items-center gap-2 border-b border-[#334155] pb-3">
+                  <Trophy className="h-4 w-4 text-[#eab308]" />
+                  <div>
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-100">
+                      Ranking de Pilotos (Histórico)
+                    </h2>
+                    <p className="text-[10px] text-slate-400">
+                      Acumulado das corridas gravadas no Modo Corrida
+                    </p>
+                  </div>
+                </div>
+
+                {savedRaceRanking.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#334155] bg-[#0f172a]/60 p-5 text-center text-xs text-slate-400">
+                    Nenhuma corrida gravada ainda. No <strong>Modo Corrida</strong>, clique em <strong>Finalizar Corrida (Gravar)</strong> abaixo dos stints.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {savedRaceRanking.map((item, idx) => (
+                      <div
+                        key={`mob-rank-hist-${item.driver}`}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#0f172a]/90 px-3 py-2.5"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-extrabold ${
+                              idx === 0
+                                ? 'bg-amber-500/20 text-[#eab308] border border-amber-500/40'
+                                : idx === 1
+                                ? 'bg-slate-400/20 text-slate-200 border border-slate-400/40'
+                                : idx === 2
+                                ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
+                                : 'bg-slate-800 text-slate-400'
+                            }`}
+                          >
+                            {idx + 1}
+                          </span>
+                          <DriverAvatar90s driver={item.driver} size={34} />
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-bold text-white">
+                              {item.driver}
+                            </div>
+                            <div className="text-[11px] font-mono text-slate-400">
+                              {item.stints} {item.stints === 1 ? 'stint' : 'stints'}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="font-mono text-base font-extrabold tabular-nums text-[#eab308]">
+                            {item.laps}
+                          </div>
+                          <div className="text-[10px] uppercase tracking-wider text-slate-500">
+                            voltas
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
@@ -7141,37 +7454,13 @@ export default function App() {
                                       </div>
                                     </td>
                                     <td colSpan={2} className="px-3 py-1 text-center">
-                                      <select
+                                      <PitScenarioPicker
                                         value={row.pitScenario}
-                                        onChange={(e) =>
-                                          updateRaceStint(row.stintNum, 'pitScenario', e.target.value)
-                                        }
-                                        className="mx-auto rounded-md border border-amber-500/35 bg-[#0f172a] px-2 py-0.5 text-[11px] font-medium text-slate-100 focus:border-[#eab308] focus:outline-none cursor-pointer"
-                                      >
-                                        {PIT_SCENARIOS.map((sc, idx) => (
-                                          <React.Fragment key={sc.id}>
-                                            <option value={sc.id}>
-                                              {sc.label} (
-                                              {calculatePitStopDetails({
-                                                scenarioId: sc.id,
-                                                params,
-                                                carClass: params.carClass || 'LMGT3',
-                                                nextStintLaps: row.nextStintLaps,
-                                                remainingFuelL: row.remainingFuelL,
-                                                remainingEnergyPct: row.remainingEnergyPct,
-                                                hasDriverSwap: row.hasDriverSwap,
-                                                fillToMax: row.fillToMax,
-                                              }).stationarySec.toFixed(1)}
-                                              s)
-                                            </option>
-                                            {(idx === 1 || idx === 3 || idx === 5) && (
-                                              <option disabled className="text-slate-500">
-                                                ────────────────────
-                                              </option>
-                                            )}
-                                          </React.Fragment>
-                                        ))}
-                                      </select>
+                                        onChange={(val) => updateRaceStint(row.stintNum, 'pitScenario', val)}
+                                        row={row}
+                                        params={params}
+                                        stintMode={stintMode}
+                                      />
                                     </td>
                                     {stintMode === 'race' && (
                                       <td className="w-4 p-0">
@@ -7211,7 +7500,19 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <div className="hidden md:flex justify-end border-t border-[#334155] bg-slate-800/60 px-4 py-3">
+                  <div className="hidden md:flex flex-col items-end gap-2 border-t border-[#334155] bg-slate-800/60 px-4 py-3">
+                    <button
+                      type="button"
+                      disabled={liveRaceRanking.length === 0}
+                      onClick={recordCurrentRaceToHistory}
+                      className={`rounded-lg border px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+                        liveRaceRanking.length === 0
+                          ? 'border-[#334155] bg-[#0f172a]/50 text-slate-500 opacity-50 pointer-events-none'
+                          : 'border-emerald-500/40 bg-emerald-500/15 text-[#22c55e] hover:bg-emerald-500/25 cursor-pointer'
+                      }`}
+                    >
+                      Finalizar Corrida (Gravar)
+                    </button>
                     <button
                       type="button"
                       onClick={handleClearRace}
@@ -7502,40 +7803,14 @@ export default function App() {
                                   • {row.pitStationarySec.toFixed(1)}s
                                 </span>
                               </div>
-                              <select
+                              <PitScenarioPicker
                                 value={row.pitScenario}
-                                onChange={(e) =>
-                                  updateRaceStint(row.stintNum, 'pitScenario', e.target.value)
-                                }
-                                className={`shrink-0 max-w-[128px] rounded border bg-[#0f172a] px-1.5 py-0.5 text-[10px] text-slate-100 focus:outline-none ${stintMode === 'planning'
-                                  ? 'border-indigo-500/40 focus:border-indigo-400'
-                                  : 'border-amber-500/35 focus:border-[#eab308]'
-                                  }`}
-                              >
-                                {PIT_SCENARIOS.map((sc, idx) => (
-                                  <React.Fragment key={sc.id}>
-                                    <option value={sc.id}>
-                                      {sc.label} (
-                                      {calculatePitStopDetails({
-                                        scenarioId: sc.id,
-                                        params,
-                                        carClass: params.carClass || 'LMGT3',
-                                        nextStintLaps: row.nextStintLaps,
-                                        remainingFuelL: row.remainingFuelL,
-                                        remainingEnergyPct: row.remainingEnergyPct,
-                                        hasDriverSwap: row.hasDriverSwap,
-                                        fillToMax: row.fillToMax,
-                                      }).stationarySec.toFixed(1)}
-                                      s)
-                                    </option>
-                                    {(idx === 1 || idx === 3 || idx === 5) && (
-                                      <option disabled className="text-slate-500">
-                                        ────────────────────
-                                      </option>
-                                    )}
-                                  </React.Fragment>
-                                ))}
-                              </select>
+                                onChange={(val) => updateRaceStint(row.stintNum, 'pitScenario', val)}
+                                row={row}
+                                params={params}
+                                stintMode={stintMode}
+                                compact={true}
+                              />
                             </div>
                             {stintMode === 'race' && (
                               <CheckeredStripButton
@@ -8924,7 +9199,85 @@ export default function App() {
             </div>
           )}
 
-          {/* CONFIRMATION MODAL */}
+          {/* DESKTOP DRIVER RANKING MODAL */}
+      {showRaceRankingModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setShowRaceRankingModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-[#334155] bg-[#0f172a] shadow-2xl overflow-hidden"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[#334155] bg-[#1e293b] px-4 py-3">
+              <div className="flex items-center gap-2">
+                <Trophy className="h-4 w-4 text-[#eab308]" />
+                <div>
+                  <h3 className="text-sm font-bold text-white">Ranking de Pilotos (Histórico)</h3>
+                  <p className="text-[11px] text-slate-400">
+                    Acumulado das corridas gravadas no Modo Corrida
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRaceRankingModal(false)}
+                className="rounded-lg border border-[#334155] bg-[#0f172a] p-1 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-2 overflow-y-auto">
+              {savedRaceRanking.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#334155] bg-[#1e293b]/50 p-6 text-center text-xs text-slate-400">
+                  Nenhuma corrida gravada ainda. No <strong>Modo Corrida</strong>, clique em <strong>Finalizar Corrida (Gravar)</strong> abaixo dos stints.
+                </div>
+              ) : (
+                savedRaceRanking.map((item, idx) => (
+                  <div
+                    key={`desk-rank-hist-${item.driver}`}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#1e293b]/80 px-3.5 py-2.5"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-extrabold ${
+                          idx === 0
+                            ? 'bg-amber-500/20 text-[#eab308] border border-amber-500/40'
+                            : idx === 1
+                            ? 'bg-slate-400/20 text-slate-200 border border-slate-400/40'
+                            : idx === 2
+                            ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
+                            : 'bg-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <DriverAvatar90s driver={item.driver} size={36} />
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-bold text-white">{item.driver}</div>
+                        <div className="text-[11px] font-mono text-slate-400">
+                          {item.stints} {item.stints === 1 ? 'stint' : 'stints'}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-mono text-lg font-extrabold tabular-nums text-[#eab308]">
+                        {item.laps}
+                      </div>
+                      <div className="text-[10px] uppercase tracking-wider text-slate-500">
+                        voltas
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CONFIRMATION MODAL */}
           {confirmDialog && (
             <div
               className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
