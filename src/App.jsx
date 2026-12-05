@@ -1585,14 +1585,25 @@ function computeCarSchedule({ eventConfig, car, stintMode, telemetry }) {
     const tiresEnd = override.tiresEnd || override.tires || { FL: 72, FR: 68, RL: 76, RR: 74 };
     const tiresEndEnabled = Boolean(override.tiresEndEnabled);
 
+    const hasCustomLaps =
+      override.lapsOverride !== undefined &&
+      override.lapsOverride !== null &&
+      !Number.isNaN(Number(override.lapsOverride));
     const hasCustomDuration =
       override.durationMinOverride !== undefined &&
       override.durationMinOverride !== null &&
       !Number.isNaN(Number(override.durationMinOverride));
-    const rawStintMin = hasCustomDuration
+    const rawStintMin = hasCustomLaps
+      ? Math.min(
+          remainingRaceMin,
+          (Math.max(1, Math.round(Number(override.lapsOverride))) * telemetry.lapTimeSec) / 60
+        )
+      : hasCustomDuration
       ? Math.min(remainingRaceMin, Math.max(1, Number(override.durationMinOverride)))
       : Math.min(telemetry.maxStintMin, remainingRaceMin);
-    const stintLaps = Math.max(1, Math.round((rawStintMin * 60) / telemetry.lapTimeSec));
+    const stintLaps = hasCustomLaps
+      ? Math.max(1, Math.min(Math.round(Number(override.lapsOverride)), Math.max(1, Math.round((rawStintMin * 60) / telemetry.lapTimeSec))))
+      : Math.max(1, Math.round((rawStintMin * 60) / telemetry.lapTimeSec));
     const startMin = cursorMin;
     const endMin = startMin + rawStintMin;
 
@@ -1631,6 +1642,10 @@ function computeCarSchedule({ eventConfig, car, stintMode, telemetry }) {
 
     if (!isLastStint) {
       const remainingAfterCurrentMin = Math.max(0, remainingRaceMin - rawStintMin);
+      const hasNextCustomLaps =
+        nextOverride.lapsOverride !== undefined &&
+        nextOverride.lapsOverride !== null &&
+        !Number.isNaN(Number(nextOverride.lapsOverride));
       const hasNextCustomDuration =
         nextOverride.durationMinOverride !== undefined &&
         nextOverride.durationMinOverride !== null &&
@@ -1640,7 +1655,12 @@ function computeCarSchedule({ eventConfig, car, stintMode, telemetry }) {
       let estPitMin = 0.75;
       for (let pass = 0; pass < 2; pass += 1) {
         const remForNextMin = Math.max(0.05, remainingAfterCurrentMin - estPitMin);
-        const rawNextMin = hasNextCustomDuration
+        const rawNextMin = hasNextCustomLaps
+          ? Math.min(
+              remForNextMin,
+              (Math.max(1, Math.round(Number(nextOverride.lapsOverride))) * telemetry.lapTimeSec) / 60
+            )
+          : hasNextCustomDuration
           ? Math.min(remForNextMin, Math.max(1, Number(nextOverride.durationMinOverride)))
           : Math.min(telemetry.maxStintMin, remForNextMin);
         const isNextLastStint = remForNextMin - rawNextMin <= 0.05;
@@ -1650,7 +1670,7 @@ function computeCarSchedule({ eventConfig, car, stintMode, telemetry }) {
         );
         nextStintLaps = baseNextLaps + (isNextLastStint ? 1 : 0);
 
-        const fillToMax = !isNextLastStint && !hasNextCustomDuration;
+        const fillToMax = !isNextLastStint && !hasNextCustomDuration && !hasNextCustomLaps;
         pitDetails = calculatePitStopDetails({
           scenarioId: pitScenario,
           params: combinedParams,
@@ -1684,7 +1704,7 @@ function computeCarSchedule({ eventConfig, car, stintMode, telemetry }) {
       stintNum,
       label: `Stint ${String(stintNum).padStart(2, '0')}`,
       durationMin: rawStintMin,
-      isDurationOverridden: hasCustomDuration,
+      isDurationOverridden: hasCustomLaps || hasCustomDuration,
       isPitOverridden,
       laps: stintLaps,
       startLap,
@@ -6030,29 +6050,31 @@ export default function App() {
                                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#334155] bg-[#0f172a]/60 px-2.5 py-2">
                                         <div className="flex items-center gap-1.5">
                                           <span className="text-[10px] font-semibold uppercase text-slate-400">
-                                            Duração:
+                                            Voltas:
                                           </span>
-                                          <input
-                                            type="number"
-                                            min="1"
-                                            step="1"
-                                            value={Math.round(row.durationMin)}
-                                            onChange={(e) =>
+                                          <FreeNumericInput
+                                            min={1}
+                                            allowDecimal={false}
+                                            value={row.laps}
+                                            onCommit={(val) =>
                                               updateRaceStint(
                                                 row.stintNum,
-                                                'durationMinOverride',
-                                                Math.max(1, Number(e.target.value) || 1)
+                                                'lapsOverride',
+                                                Math.max(1, Math.round(Number(val) || 1))
                                               )
                                             }
-                                            className="w-14 rounded border border-[#334155] bg-[#1e293b] px-1.5 py-1 text-center font-mono text-xs font-bold text-white focus:border-[#eab308] focus:outline-none"
+                                            className="w-14 rounded border border-[#334155] bg-[#1e293b] px-1.5 py-1 text-center font-mono text-xs font-bold text-white focus:border-[#eab308] focus:outline-none cursor-pointer"
                                           />
-                                          <span className="text-[10px] text-slate-400">min</span>
+                                          <span className="text-[10px] text-slate-400">v</span>
                                           {row.isDurationOverridden && (
                                             <button
                                               type="button"
-                                              onClick={() => updateRaceStint(row.stintNum, 'durationMinOverride', null)}
+                                              onClick={() => {
+                                                updateRaceStint(row.stintNum, 'lapsOverride', null);
+                                                updateRaceStint(row.stintNum, 'durationMinOverride', null);
+                                              }}
                                               className="text-[10px] text-amber-300 underline cursor-pointer"
-                                              title="Restaurar duração automática"
+                                              title="Restaurar voltas automáticas"
                                             >
                                               auto
                                             </button>
@@ -7321,48 +7343,59 @@ export default function App() {
                                         />
                                         <span className="text-slate-400">min</span>
                                       </div>
-                                    ) : stintMode === 'race' ? (
-                                      <div className="inline-flex items-center gap-1">
-                                        <input
-                                          type="number"
-                                          min="1"
-                                          step="1"
-                                          value={Math.round(row.durationMin)}
-                                          onChange={(e) =>
-                                            updateRaceStint(
-                                              row.stintNum,
-                                              'durationMinOverride',
-                                              Math.max(1, Number(e.target.value) || 1)
-                                            )
-                                          }
-                                          className="w-14 rounded border border-[#334155] bg-[#0f172a] px-1.5 py-1 text-center text-xs text-slate-100 focus:border-[#eab308] focus:outline-none"
-                                        />
-                                        <span className="text-slate-400">min</span>
-                                        {row.isDurationOverridden && (
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              updateRaceStint(row.stintNum, 'durationMinOverride', null)
-                                            }
-                                            className="text-[10px] text-amber-300 underline cursor-pointer"
-                                            title="Restaurar duração automática"
-                                          >
-                                            auto
-                                          </button>
-                                        )}
-                                      </div>
-                                    ) : (
+                                      ) : (
                                       <span className="text-slate-200">{row.durationMin.toFixed(1)} min</span>
                                     )}
                                   </td>
 
                                   {/* VOLTAS */}
                                   <td className="px-2 py-2.5 whitespace-nowrap font-mono tabular-nums text-slate-200 text-center">
-                                    <div>{row.laps} v</div>
-                                    {row.type === 'race' && row.startLap !== undefined && (
-                                      <div className="text-[10px] text-slate-400">
-                                        V{row.startLap}–{row.endLap}
+                                    {stintMode === 'race' && row.type === 'race' ? (
+                                      <div className="inline-flex flex-col items-center gap-0.5">
+                                        <div className="inline-flex items-center gap-1">
+                                          <FreeNumericInput
+                                            min={1}
+                                            allowDecimal={false}
+                                            value={row.laps}
+                                            onCommit={(val) =>
+                                              updateRaceStint(
+                                                row.stintNum,
+                                                'lapsOverride',
+                                                Math.max(1, Math.round(Number(val) || 1))
+                                              )
+                                            }
+                                            className="w-12 rounded border border-[#334155] bg-[#0f172a] px-1 py-0.5 text-center text-xs font-bold text-slate-100 focus:border-[#eab308] focus:outline-none cursor-pointer"
+                                          />
+                                          <span className="text-slate-400">v</span>
+                                          {row.isDurationOverridden && (
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                updateRaceStint(row.stintNum, 'lapsOverride', null);
+                                                updateRaceStint(row.stintNum, 'durationMinOverride', null);
+                                              }}
+                                              className="text-[10px] text-amber-300 underline cursor-pointer"
+                                              title="Restaurar voltas automáticas"
+                                            >
+                                              auto
+                                            </button>
+                                          )}
+                                        </div>
+                                        {row.startLap !== undefined && (
+                                          <div className="text-[10px] text-slate-400">
+                                            V{row.startLap}–{row.endLap}
+                                          </div>
+                                        )}
                                       </div>
+                                    ) : (
+                                      <>
+                                        <div>{row.laps} v</div>
+                                        {row.type === 'race' && row.startLap !== undefined && (
+                                          <div className="text-[10px] text-slate-400">
+                                            V{row.startLap}–{row.endLap}
+                                          </div>
+                                        )}
+                                      </>
                                     )}
                                   </td>
 
