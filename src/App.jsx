@@ -1665,7 +1665,14 @@ function computeCarSchedule({ eventConfig, car, stintMode, telemetry }) {
       }
     }
 
-    const pitDurationSec = pitDetails.totalSec;
+    const isPitOverridden =
+      override.pitTotalSecOverride !== undefined &&
+      override.pitTotalSecOverride !== null &&
+      !Number.isNaN(Number(override.pitTotalSecOverride));
+    const pitStationarySec = isPitOverridden
+      ? Math.max(0, Number(override.pitTotalSecOverride))
+      : pitDetails.stationarySec;
+    const pitDurationSec = pitStationarySec + pitDetails.pitlaneLossSec;
     const pitDurationMin = pitDurationSec / 60;
     const startLap = raceLapCursor;
     const endLap = raceLapCursor + stintLaps - 1;
@@ -1678,6 +1685,7 @@ function computeCarSchedule({ eventConfig, car, stintMode, telemetry }) {
       label: `Stint ${String(stintNum).padStart(2, '0')}`,
       durationMin: rawStintMin,
       isDurationOverridden: hasCustomDuration,
+      isPitOverridden,
       laps: stintLaps,
       startLap,
       endLap,
@@ -1687,7 +1695,7 @@ function computeCarSchedule({ eventConfig, car, stintMode, telemetry }) {
       plannedDriver,
       pitScenario,
       pitDurationSec,
-      pitStationarySec: pitDetails.stationarySec,
+      pitStationarySec,
       pitlaneLossSec: pitDetails.pitlaneLossSec,
       deltaEnergyPct: pitDetails.deltaEnergyPct,
       deltaLiters: pitDetails.deltaLiters,
@@ -2001,7 +2009,7 @@ function NumericKeypadProvider({ children }) {
 
   const closeKeypad = () => setKeypad(null);
 
-  const openKeypad = ({ value, min = 0, allowDecimal = true, minDigits = 0, onCommit }) => {
+  const openKeypad = ({ value, min = 0, max = Infinity, allowDecimal = true, minDigits = 0, onCommit }) => {
     const initial =
       value === undefined || value === null
         ? ''
@@ -2012,6 +2020,7 @@ function NumericKeypadProvider({ children }) {
       draft: initial,
       pristine: true,
       min,
+      max,
       allowDecimal,
       minDigits,
       onCommit,
@@ -2025,7 +2034,8 @@ function NumericKeypadProvider({ children }) {
     if (cleaned !== '' && cleaned !== '.') {
       const parsed = Number(cleaned);
       if (!Number.isNaN(parsed)) {
-        nextVal = Math.max(state.min, state.allowDecimal ? parsed : Math.round(parsed));
+        const clampedMin = Math.max(state.min, state.allowDecimal ? parsed : Math.round(parsed));
+        nextVal = state.max !== undefined && state.max !== Infinity ? Math.min(state.max, clampedMin) : clampedMin;
       }
     }
     state.onCommit(nextVal);
@@ -2186,6 +2196,7 @@ const FreeNumericInput = React.forwardRef(function FreeNumericInput(
     value,
     onCommit,
     min = 0,
+    max = Infinity,
     allowDecimal = true,
     minDigits = 0,
     className = '',
@@ -2234,7 +2245,10 @@ const FreeNumericInput = React.forwardRef(function FreeNumericInput(
       onCommit(min);
       return;
     }
-    const clamped = Math.max(min, allowDecimal ? parsed : Math.round(parsed));
+    const clamped = Math.min(
+      max,
+      Math.max(min, allowDecimal ? parsed : Math.round(parsed))
+    );
     setDraft(formatVal(clamped));
     onCommit(clamped);
   };
@@ -2245,6 +2259,7 @@ const FreeNumericInput = React.forwardRef(function FreeNumericInput(
     keypadCtx.openKeypad({
       value,
       min,
+      max,
       allowDecimal,
       minDigits,
       onCommit,
@@ -2639,9 +2654,10 @@ export default function App() {
     () => initialStateRef.current.eventSignups || {}
   );
   const [raceHistory, setRaceHistory] = useState(
-    () => initialStateRef.current.raceHistory || { driverTotals: {}, races: [] }
+    () => initialStateRef.current.raceHistory || { driverTotals: {}, races: [], driverEntries: {} }
   );
-  const [rankingTab, setRankingTab] = useState('current');
+  const [selectedRankingDriver, setSelectedRankingDriver] = useState(null);
+  const [tiresEndModalTarget, setTiresEndModalTarget] = useState(null);
   const [showRaceRankingModal, setShowRaceRankingModal] = useState(false);
 
   const activeCar = useMemo(
@@ -3255,7 +3271,78 @@ export default function App() {
   };
 
   const toggleCompletedItem = (key) => {
+    const wasDone = Boolean(completedItems[key]);
     setCompletedItems((prev) => ({ ...prev, [key]: !prev[key] }));
+
+    if (stintMode === 'race' && typeof key === 'string' && key.startsWith('stint_')) {
+      const row = enrichedSchedule.find((r) => r.id === key);
+      if (row && row.type === 'race' && row.driver && row.driver !== 'ND') {
+        const deltaSign = wasDone ? -1 : 1;
+        const stintLaps = row.laps || 0;
+        const raceDate = params.raceDate || new Date().toISOString().slice(0, 10);
+        const circuitName = selectedCircuit.name;
+
+        setRaceHistory((prev) => {
+          const prevTotals = prev?.driverTotals || {};
+          const curTotal = prevTotals[row.driver] || { laps: 0, stints: 0 };
+          const nextLaps = Math.max(0, (Number(curTotal.laps) || 0) + deltaSign * stintLaps);
+          const nextStints = Math.max(0, (Number(curTotal.stints) || 0) + deltaSign);
+
+          const prevEntriesMap = prev?.driverEntries || {};
+          const prevList = Array.isArray(prevEntriesMap[row.driver])
+            ? [...prevEntriesMap[row.driver]]
+            : [];
+          const existingIdx = prevList.findIndex(
+            (e) => e.date === raceDate && e.circuit === circuitName
+          );
+          if (existingIdx >= 0) {
+            const updatedLaps = Math.max(
+              0,
+              (Number(prevList[existingIdx].laps) || 0) + deltaSign * stintLaps
+            );
+            const updatedStints = Math.max(
+              0,
+              (Number(prevList[existingIdx].stints) || 0) + deltaSign
+            );
+            if (updatedLaps === 0 && updatedStints === 0) {
+              prevList.splice(existingIdx, 1);
+            } else {
+              prevList[existingIdx] = {
+                ...prevList[existingIdx],
+                laps: updatedLaps,
+                stints: updatedStints,
+              };
+            }
+          } else if (deltaSign > 0) {
+            prevList.unshift({
+              date: raceDate,
+              circuit: circuitName,
+              laps: stintLaps,
+              stints: 1,
+            });
+          }
+
+          return {
+            ...(prev || {}),
+            races: prev?.races || [],
+            driverTotals: {
+              ...prevTotals,
+              [row.driver]: { laps: nextLaps, stints: nextStints },
+            },
+            driverEntries: {
+              ...prevEntriesMap,
+              [row.driver]: prevList,
+            },
+          };
+        });
+
+        if (!wasDone) {
+          showToast(`Gravado no ranking: ${row.driver} (+${stintLaps}v)`, 'success');
+        } else {
+          showToast(`Removido do ranking: ${row.driver} (-${stintLaps}v)`, 'info');
+        }
+      }
+    }
   };
 
   // Calculations: Fuel Ratio & Stint Autonomy
@@ -4206,37 +4293,6 @@ export default function App() {
       (a, b) => b.laps - a.laps || b.stints - a.stints || a.driver.localeCompare(b.driver)
     );
   }, [raceHistory]);
-
-  const recordCurrentRaceToHistory = () => {
-    if (liveRaceRanking.length === 0) {
-      showToast('Sem dados no Modo Corrida para gravar.', 'warning');
-      return;
-    }
-    const totalLaps = liveRaceRanking.reduce((acc, d) => acc + d.laps, 0);
-    const totalStints = liveRaceRanking.reduce((acc, d) => acc + d.stints, 0);
-    setRaceHistory((prev) => {
-      const nextTotals = { ...(prev?.driverTotals || {}) };
-      liveRaceRanking.forEach((d) => {
-        const cur = nextTotals[d.driver] || { laps: 0, stints: 0 };
-        nextTotals[d.driver] = {
-          laps: (cur.laps || 0) + d.laps,
-          stints: (cur.stints || 0) + d.stints,
-        };
-      });
-      const entry = {
-        id: `${Date.now()}`,
-        date: params.raceDate || new Date().toISOString().slice(0, 10),
-        circuit: selectedCircuit.name,
-        totalLaps,
-        totalStints,
-      };
-      return {
-        driverTotals: nextTotals,
-        races: [entry, ...(prev?.races || [])].slice(0, 30),
-      };
-    });
-    showToast(`Corrida gravada (${totalLaps} voltas, ${totalStints} stints)!`, 'success');
-  };
 
   const clearRaceHistory = () => {
     setConfirmDialog({
@@ -6063,29 +6119,48 @@ export default function App() {
                                               } else {
                                                 updatePreSession(row.type, 'tiresEndEnabled', true);
                                               }
+                                              setTiresEndModalTarget({
+                                                type: row.type,
+                                                stintNum: row.stintNum,
+                                                label: row.label,
+                                              });
                                             }}
-                                            className="w-full rounded-md border border-dashed border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300 transition-colors hover:border-amber-400 hover:bg-amber-500/20"
+                                            className="w-full rounded-md border border-dashed border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300 transition-colors hover:border-amber-400 hover:bg-amber-500/20 cursor-pointer"
                                           >
                                             + Registrar Desgaste de Fim de Stint
                                           </button>
                                         ) : (
-                                          <div className="grid grid-cols-4 gap-2">
-                                            {TIRE_CORNERS.map(({ key }) => (
-                                              <TireBadgeEditor
-                                                key={`m-p1-end-${key}`}
-                                                corner={key}
-                                                tireId={row.endTireMeta?.[key]?.tireId}
-                                                value={row.tiresEnd[key]}
-                                                onChange={(val) => {
-                                                  if (row.type === 'race') {
-                                                    updateRaceStintTire(row.stintNum, 'tiresEnd', key, val);
-                                                  } else {
-                                                    updatePreSessionTire(row.type, 'tiresEnd', key, val);
-                                                  }
-                                                }}
-                                              />
-                                            ))}
-                                          </div>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setTiresEndModalTarget({
+                                                type: row.type,
+                                                stintNum: row.stintNum,
+                                                label: row.label,
+                                              })
+                                            }
+                                            title="Clique para editar os 4 pneus"
+                                            className="w-full grid grid-cols-4 gap-2 cursor-pointer"
+                                          >
+                                            {TIRE_CORNERS.map(({ key }) => {
+                                              const val = Math.min(100, Math.max(0, Number(row.tiresEnd[key]) || 0));
+                                              return (
+                                                <div
+                                                  key={`m-end-btn-${key}`}
+                                                  className={`flex flex-col items-center justify-center rounded-md border px-2 py-1.5 text-xs font-mono font-semibold ${getTireBadgeClasses(
+                                                    val
+                                                  )}`}
+                                                >
+                                                  <span className="text-[10px] uppercase tracking-wider opacity-90 leading-none">
+                                                    {key} {row.endTireMeta?.[key]?.tireId || ''}
+                                                  </span>
+                                                  <span className="tabular-nums leading-tight mt-1 text-[11px] font-bold">
+                                                    {val}%
+                                                  </span>
+                                                </div>
+                                              );
+                                            })}
+                                          </button>
                                         )}
                                       </div>
                                     )}
@@ -6119,9 +6194,41 @@ export default function App() {
                                 <span className="font-mono font-bold text-emerald-300 truncate">
                                   {row.mfdTargetLabel}
                                 </span>
-                                <span className="font-mono text-amber-300 whitespace-nowrap">
-                                  • {row.pitStationarySec.toFixed(1)}s
-                                </span>
+                                {stintMode === 'race' ? (
+                                  <span className="inline-flex items-center gap-1 font-mono text-amber-300 whitespace-nowrap">
+                                    <span>• Box:</span>
+                                    <FreeNumericInput
+                                      min={0}
+                                      allowDecimal={true}
+                                      value={Number(row.pitStationarySec.toFixed(1))}
+                                      onCommit={(val) =>
+                                        updateRaceStint(row.stintNum, 'pitTotalSecOverride', val)
+                                      }
+                                      className={`w-12 rounded border px-1 py-0.5 text-center text-[10px] font-mono tabular-nums focus:outline-none ${
+                                        row.isPitOverridden
+                                          ? 'border-amber-400 bg-amber-500/15 text-amber-200 font-bold'
+                                          : 'border-[#334155] bg-[#0f172a] text-amber-300'
+                                      }`}
+                                    />
+                                    <span>s</span>
+                                    {row.isPitOverridden && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          updateRaceStint(row.stintNum, 'pitTotalSecOverride', null)
+                                        }
+                                        className="rounded border border-slate-600 px-1 text-[9px] text-slate-300 hover:text-white cursor-pointer"
+                                        title="Voltar ao cálculo automático"
+                                      >
+                                        auto
+                                      </button>
+                                    )}
+                                  </span>
+                                ) : (
+                                  <span className="font-mono text-amber-300 whitespace-nowrap">
+                                    • {row.pitStationarySec.toFixed(1)}s
+                                  </span>
+                                )}
                               </div>
                               <PitScenarioPicker
                                 value={row.pitScenario}
@@ -6163,19 +6270,7 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <div className="border-t border-[#334155] bg-slate-800/60 p-3 space-y-2">
-                    <button
-                      type="button"
-                      disabled={liveRaceRanking.length === 0}
-                      onClick={recordCurrentRaceToHistory}
-                      className={`w-full rounded-lg border px-3 py-2 text-xs font-bold uppercase tracking-wider transition-colors ${
-                        liveRaceRanking.length === 0
-                          ? 'border-[#334155] bg-[#0f172a]/50 text-slate-500 opacity-50 pointer-events-none'
-                          : 'border-emerald-500/40 bg-emerald-500/15 text-[#22c55e] hover:bg-emerald-500/25 cursor-pointer'
-                      }`}
-                    >
-                      Finalizar Corrida (Gravar)
-                    </button>
+                  <div className="border-t border-[#334155] bg-slate-800/60 p-3">
                     <button
                       type="button"
                       onClick={handleClearRace}
@@ -6292,9 +6387,11 @@ export default function App() {
                 ) : (
                   <div className="space-y-2">
                     {savedRaceRanking.map((item, idx) => (
-                      <div
+                      <button
+                        type="button"
                         key={`mob-rank-hist-${item.driver}`}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#0f172a]/90 px-3 py-2.5"
+                        onClick={() => setSelectedRankingDriver(item.driver)}
+                        className="w-full text-left flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#0f172a]/90 px-3 py-2.5 hover:border-amber-500/50 transition-colors cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span
@@ -6328,7 +6425,7 @@ export default function App() {
                             voltas
                           </div>
                         </div>
-                      </div>
+                      </button>
                     ))}
                   </div>
                 )}
@@ -7378,6 +7475,11 @@ export default function App() {
                                             } else {
                                               updatePreSession(row.type, 'tiresEndEnabled', true);
                                             }
+                                            setTiresEndModalTarget({
+                                              type: row.type,
+                                              stintNum: row.stintNum,
+                                              label: row.label,
+                                            });
                                           }}
                                           className="inline-flex items-center gap-1 rounded-md border border-dashed border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-300 transition-colors hover:border-amber-400 hover:bg-amber-500/20 cursor-pointer"
                                         >
@@ -7399,23 +7501,37 @@ export default function App() {
                                         >
                                           × Desregistrar
                                         </button>
-                                        <div className="grid w-[132px] grid-cols-2 gap-1.5">
-                                          {TIRE_CORNERS.map(({ key }) => (
-                                            <TireBadgeEditor
-                                              key={`end-${key}`}
-                                              corner={key}
-                                              tireId={row.endTireMeta?.[key]?.tireId}
-                                              value={row.tiresEnd[key]}
-                                              onChange={(val) => {
-                                                if (row.type === 'race') {
-                                                  updateRaceStintTire(row.stintNum, 'tiresEnd', key, val);
-                                                } else {
-                                                  updatePreSessionTire(row.type, 'tiresEnd', key, val);
-                                                }
-                                              }}
-                                            />
-                                          ))}
-                                        </div>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setTiresEndModalTarget({
+                                              type: row.type,
+                                              stintNum: row.stintNum,
+                                              label: row.label,
+                                            })
+                                          }
+                                          title="Clique para editar os 4 pneus"
+                                          className="grid w-[132px] grid-cols-2 gap-1.5 cursor-pointer"
+                                        >
+                                          {TIRE_CORNERS.map(({ key }) => {
+                                            const val = Math.min(100, Math.max(0, Number(row.tiresEnd[key]) || 0));
+                                            return (
+                                              <div
+                                                key={`end-${key}`}
+                                                className={`flex flex-col items-center justify-center rounded-md border px-2 py-1.5 text-xs font-mono font-semibold ${getTireBadgeClasses(
+                                                  val
+                                                )}`}
+                                              >
+                                                <span className="text-[10px] uppercase tracking-wider opacity-90 leading-none">
+                                                  {key} {row.endTireMeta?.[key]?.tireId || ''}
+                                                </span>
+                                                <span className="tabular-nums leading-tight mt-1 text-[11px] font-bold">
+                                                  {val}%
+                                                </span>
+                                              </div>
+                                            );
+                                          })}
+                                        </button>
                                       </div>
                                     )}
                                   </td>
@@ -7447,10 +7563,42 @@ export default function App() {
                                         <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.2 font-mono font-bold text-emerald-300">
                                           {row.mfdTargetLabel}
                                         </span>
-                                        <span className="font-mono text-slate-300">
-                                          • Pit: <strong className="text-amber-300">{row.pitStationarySec.toFixed(1)}s</strong>{' '}
-                                          <span className="text-slate-400">(+{row.pitlaneLossSec}s)</span>
-                                        </span>
+                                        {stintMode === 'race' ? (
+                                          <span className="inline-flex items-center gap-1 font-mono text-slate-300">
+                                            <span>• Box:</span>
+                                            <FreeNumericInput
+                                              min={0}
+                                              allowDecimal={true}
+                                              value={Number(row.pitStationarySec.toFixed(1))}
+                                              onCommit={(val) =>
+                                                updateRaceStint(row.stintNum, 'pitTotalSecOverride', val)
+                                              }
+                                              className={`w-14 rounded border px-1.5 py-0.5 text-center text-[11px] font-mono tabular-nums focus:outline-none ${
+                                                row.isPitOverridden
+                                                  ? 'border-amber-400 bg-amber-500/15 text-amber-200 font-bold'
+                                                  : 'border-[#334155] bg-[#0f172a] text-amber-300'
+                                              }`}
+                                            />
+                                            <span className="text-amber-300 font-bold">s</span>
+                                            {row.isPitOverridden && (
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  updateRaceStint(row.stintNum, 'pitTotalSecOverride', null)
+                                                }
+                                                className="rounded border border-slate-600 px-1 py-0.5 text-[9px] text-slate-300 hover:text-white cursor-pointer"
+                                                title="Voltar ao cálculo automático"
+                                              >
+                                                auto
+                                              </button>
+                                            )}
+                                          </span>
+                                        ) : (
+                                          <span className="font-mono text-slate-300">
+                                            • Pit: <strong className="text-amber-300">{row.pitStationarySec.toFixed(1)}s</strong>{' '}
+                                            <span className="text-slate-400">(+{row.pitlaneLossSec}s)</span>
+                                          </span>
+                                        )}
                                       </div>
                                     </td>
                                     <td colSpan={2} className="px-3 py-1 text-center">
@@ -7500,19 +7648,7 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <div className="hidden md:flex flex-col items-end gap-2 border-t border-[#334155] bg-slate-800/60 px-4 py-3">
-                    <button
-                      type="button"
-                      disabled={liveRaceRanking.length === 0}
-                      onClick={recordCurrentRaceToHistory}
-                      className={`rounded-lg border px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors ${
-                        liveRaceRanking.length === 0
-                          ? 'border-[#334155] bg-[#0f172a]/50 text-slate-500 opacity-50 pointer-events-none'
-                          : 'border-emerald-500/40 bg-emerald-500/15 text-[#22c55e] hover:bg-emerald-500/25 cursor-pointer'
-                      }`}
-                    >
-                      Finalizar Corrida (Gravar)
-                    </button>
+                  <div className="hidden md:flex justify-end border-t border-[#334155] bg-slate-800/60 px-4 py-3">
                     <button
                       type="button"
                       onClick={handleClearRace}
@@ -7743,29 +7879,48 @@ export default function App() {
                                               } else {
                                                 updatePreSession(row.type, 'tiresEndEnabled', true);
                                               }
+                                              setTiresEndModalTarget({
+                                                type: row.type,
+                                                stintNum: row.stintNum,
+                                                label: row.label,
+                                              });
                                             }}
-                                            className="w-full rounded-md border border-dashed border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300 transition-colors hover:border-amber-400 hover:bg-amber-500/20"
+                                            className="w-full rounded-md border border-dashed border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300 transition-colors hover:border-amber-400 hover:bg-amber-500/20 cursor-pointer"
                                           >
                                             + Registrar Desgaste de Fim de Stint
                                           </button>
                                         ) : (
-                                          <div className="grid grid-cols-4 gap-2">
-                                            {TIRE_CORNERS.map(({ key }) => (
-                                              <TireBadgeEditor
-                                                key={`m-end-${key}`}
-                                                corner={key}
-                                                tireId={row.endTireMeta?.[key]?.tireId}
-                                                value={row.tiresEnd[key]}
-                                                onChange={(val) => {
-                                                  if (row.type === 'race') {
-                                                    updateRaceStintTire(row.stintNum, 'tiresEnd', key, val);
-                                                  } else {
-                                                    updatePreSessionTire(row.type, 'tiresEnd', key, val);
-                                                  }
-                                                }}
-                                              />
-                                            ))}
-                                          </div>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setTiresEndModalTarget({
+                                                type: row.type,
+                                                stintNum: row.stintNum,
+                                                label: row.label,
+                                              })
+                                            }
+                                            title="Clique para editar os 4 pneus"
+                                            className="w-full grid grid-cols-4 gap-2 cursor-pointer"
+                                          >
+                                            {TIRE_CORNERS.map(({ key }) => {
+                                              const val = Math.min(100, Math.max(0, Number(row.tiresEnd[key]) || 0));
+                                              return (
+                                                <div
+                                                  key={`m-end-${key}`}
+                                                  className={`flex flex-col items-center justify-center rounded-md border px-2 py-1.5 text-xs font-mono font-semibold ${getTireBadgeClasses(
+                                                    val
+                                                  )}`}
+                                                >
+                                                  <span className="text-[10px] uppercase tracking-wider opacity-90 leading-none">
+                                                    {key} {row.endTireMeta?.[key]?.tireId || ''}
+                                                  </span>
+                                                  <span className="tabular-nums leading-tight mt-1 text-[11px] font-bold">
+                                                    {val}%
+                                                  </span>
+                                                </div>
+                                              );
+                                            })}
+                                          </button>
                                         )}
                                       </div>
                                     )}
@@ -7799,9 +7954,41 @@ export default function App() {
                                 <span className="font-mono font-bold text-emerald-300 truncate">
                                   {row.mfdTargetLabel}
                                 </span>
-                                <span className="font-mono text-amber-300 whitespace-nowrap">
-                                  • {row.pitStationarySec.toFixed(1)}s
-                                </span>
+                                {stintMode === 'race' ? (
+                                  <span className="inline-flex items-center gap-1 font-mono text-amber-300 whitespace-nowrap">
+                                    <span>• Box:</span>
+                                    <FreeNumericInput
+                                      min={0}
+                                      allowDecimal={true}
+                                      value={Number(row.pitStationarySec.toFixed(1))}
+                                      onCommit={(val) =>
+                                        updateRaceStint(row.stintNum, 'pitTotalSecOverride', val)
+                                      }
+                                      className={`w-12 rounded border px-1 py-0.5 text-center text-[10px] font-mono tabular-nums focus:outline-none ${
+                                        row.isPitOverridden
+                                          ? 'border-amber-400 bg-amber-500/15 text-amber-200 font-bold'
+                                          : 'border-[#334155] bg-[#0f172a] text-amber-300'
+                                      }`}
+                                    />
+                                    <span>s</span>
+                                    {row.isPitOverridden && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          updateRaceStint(row.stintNum, 'pitTotalSecOverride', null)
+                                        }
+                                        className="rounded border border-slate-600 px-1 text-[9px] text-slate-300 hover:text-white cursor-pointer"
+                                        title="Voltar ao cálculo automático"
+                                      >
+                                        auto
+                                      </button>
+                                    )}
+                                  </span>
+                                ) : (
+                                  <span className="font-mono text-amber-300 whitespace-nowrap">
+                                    • {row.pitStationarySec.toFixed(1)}s
+                                  </span>
+                                )}
                               </div>
                               <PitScenarioPicker
                                 value={row.pitScenario}
@@ -9235,9 +9422,11 @@ export default function App() {
                 </div>
               ) : (
                 savedRaceRanking.map((item, idx) => (
-                  <div
+                  <button
+                    type="button"
                     key={`desk-rank-hist-${item.driver}`}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#1e293b]/80 px-3.5 py-2.5"
+                    onClick={() => setSelectedRankingDriver(item.driver)}
+                    className="w-full text-left flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#1e293b]/80 px-3.5 py-2.5 hover:border-amber-500/50 transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
@@ -9269,13 +9458,189 @@ export default function App() {
                         voltas
                       </div>
                     </div>
-                  </div>
+                  </button>
                 ))
               )}
             </div>
           </div>
         </div>
       )}
+
+      {/* 4-TIRE END WEAR DIRECT KEYPAD MODAL */}
+      {tiresEndModalTarget && (() => {
+        const targetRow = enrichedSchedule.find((r) =>
+          tiresEndModalTarget.type === 'race'
+            ? r.type === 'race' && r.stintNum === tiresEndModalTarget.stintNum
+            : r.type === tiresEndModalTarget.type
+        );
+        const currentEnd = targetRow?.tiresEnd || { FL: 70, FR: 70, RL: 70, RR: 70 };
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            onClick={() => setTiresEndModalTarget(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-2xl border border-[#334155] bg-[#0f172a] p-4 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-[#334155] pb-2.5">
+                <div className="flex items-center gap-2">
+                  <Disc className="h-4 w-4 text-amber-400" />
+                  <div>
+                    <h3 className="text-sm font-bold text-white">
+                      Desgaste Fim — {tiresEndModalTarget.label}
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Toque em cada pneu para digitar a % restante
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTiresEndModalTarget(null)}
+                  className="rounded-lg border border-[#334155] bg-[#1e293b] p-1 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                {TIRE_CORNERS.map(({ key, label }) => {
+                  const val = Math.min(100, Math.max(0, Number(currentEnd[key]) || 0));
+                  const tireId = targetRow?.endTireMeta?.[key]?.tireId;
+                  return (
+                    <div
+                      key={`modal-end-${key}`}
+                      className="rounded-xl border border-[#334155] bg-[#1e293b]/80 p-3 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-bold text-slate-200">
+                          {key} {tireId || ''}
+                        </span>
+                        <span className="text-[10px] text-slate-400 truncate max-w-[85px]">
+                          {label}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <FreeNumericInput
+                          min={0}
+                          max={100}
+                          allowDecimal={false}
+                          value={val}
+                          onCommit={(nextVal) => {
+                            if (tiresEndModalTarget.type === 'race') {
+                              updateRaceStintTire(
+                                tiresEndModalTarget.stintNum,
+                                'tiresEnd',
+                                key,
+                                nextVal
+                              );
+                            } else {
+                              updatePreSessionTire(
+                                tiresEndModalTarget.type,
+                                'tiresEnd',
+                                key,
+                                nextVal
+                              );
+                            }
+                          }}
+                          className={`w-full rounded-lg border px-2.5 py-2 text-center text-base font-mono font-extrabold tabular-nums focus:outline-none cursor-pointer ${getTireBadgeClasses(
+                            val
+                          )}`}
+                        />
+                        <span className="text-xs font-mono font-bold text-slate-400">%</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setTiresEndModalTarget(null)}
+                className="w-full rounded-xl bg-[#22c55e] py-2.5 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-emerald-400 transition-colors cursor-pointer"
+              >
+                Concluído
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* DRIVER RACE HISTORY DETAILS MODAL */}
+      {selectedRankingDriver && (() => {
+        const entries = raceHistory?.driverEntries?.[selectedRankingDriver] || [];
+        const totalStats = savedRaceRanking.find((d) => d.driver === selectedRankingDriver) || {
+          laps: 0,
+          stints: 0,
+        };
+        const fmtDate = (iso) => {
+          if (!iso || !iso.includes('-')) return iso || '—';
+          const [y, m, d] = iso.split('-');
+          return `${d}/${m}/${y}`;
+        };
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            onClick={() => setSelectedRankingDriver(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[80vh] w-full max-w-md flex-col rounded-2xl border border-[#334155] bg-[#0f172a] shadow-2xl overflow-hidden"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-[#334155] bg-[#1e293b] px-4 py-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <DriverAvatar90s driver={selectedRankingDriver} size={32} />
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-bold text-white">
+                      {selectedRankingDriver}
+                    </h3>
+                    <p className="text-[11px] font-mono text-slate-400">
+                      Total: {totalStats.laps} voltas • {totalStats.stints}{' '}
+                      {totalStats.stints === 1 ? 'stint' : 'stints'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedRankingDriver(null)}
+                  className="rounded-lg border border-[#334155] bg-[#0f172a] p-1 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="p-4 overflow-y-auto space-y-2">
+                {entries.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#334155] bg-[#1e293b]/50 p-5 text-center text-xs text-slate-400">
+                    Nenhum registro detalhado por pista e data ainda.
+                  </div>
+                ) : (
+                  entries.map((ent, idx) => (
+                    <div
+                      key={`drv-hist-${idx}`}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#1e293b]/80 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-bold text-slate-100">{ent.circuit}</div>
+                        <div className="font-mono text-[11px] text-slate-400">
+                          {fmtDate(ent.date)}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0 font-mono">
+                        <div className="font-extrabold text-[#eab308]">{ent.laps} voltas</div>
+                        <div className="text-[11px] text-slate-400">
+                          {ent.stints} {ent.stints === 1 ? 'stint' : 'stints'}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* CONFIRMATION MODAL */}
           {confirmDialog && (
