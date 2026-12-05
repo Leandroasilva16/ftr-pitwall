@@ -1993,6 +1993,13 @@ function StintModeToggleSwitch({ mode, onToggle, compact = false }) {
   );
 }
 
+const CHECKERED_BG_STYLE = {
+  backgroundImage:
+    'linear-gradient(45deg, rgba(255,255,255,0.06) 25%, transparent 25%), linear-gradient(-45deg, rgba(255,255,255,0.06) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.06) 75%), linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.06) 75%)',
+  backgroundSize: '14px 14px',
+  backgroundPosition: '0 0, 0 7px, 7px -7px, -7px 0px',
+};
+
 function CheckeredStripButton({ done, onToggle, title = 'Marcar como concluído', roundedClass = '' }) {
   return (
     <button
@@ -5936,7 +5943,8 @@ export default function App() {
                               if (e.target.closest('input, select, button')) return;
                               toggleStintCollapse(row.id);
                             }}
-                            className={`flex items-stretch overflow-hidden rounded-xl border border-l-4 shadow-md transition-all cursor-pointer ${cardColorClass} ${isStintDone ? 'opacity-70' : ''}`}
+                            style={isStintDone ? CHECKERED_BG_STYLE : undefined}
+                            className={`flex items-stretch overflow-hidden rounded-xl border border-l-4 shadow-md transition-all cursor-pointer ${cardColorClass} ${isStintDone ? 'opacity-85' : ''}`}
                           >
                             <div className="flex-1 min-w-0 p-3.5 space-y-3">
                               <div className="flex items-center justify-between">
@@ -6202,10 +6210,11 @@ export default function App() {
 
                         {row.type === 'race' && !row.isLastStint && (
                           <div
+                            style={isPitDone ? CHECKERED_BG_STYLE : undefined}
                             className={`flex items-stretch overflow-hidden rounded-lg border transition-all ${stintMode === 'planning'
                               ? 'border-indigo-500/40 bg-indigo-500/10'
                               : 'border-amber-500/35 bg-amber-500/10'
-                              } ${isPitDone ? 'opacity-70' : ''}`}
+                              } ${isPitDone ? 'opacity-85' : ''}`}
                           >
                             <div className="flex flex-1 min-w-0 items-center justify-between gap-1.5 px-2 py-1">
                               <div className="flex items-center gap-1.5 min-w-0 text-[10px] overflow-hidden">
@@ -7276,7 +7285,8 @@ export default function App() {
                                     if (e.target.closest('input, select, button')) return;
                                     toggleStintCollapse(row.id);
                                   }}
-                                  className={`transition-colors cursor-pointer ${rowAccentClass}`}
+                                  style={isStintDone ? CHECKERED_BG_STYLE : undefined}
+                                  className={`transition-colors cursor-pointer ${rowAccentClass} ${isStintDone ? 'opacity-85' : ''}`}
                                 >
                                   {/* STINT + HORÁRIO */}
                                   <td className="px-3 py-2.5 whitespace-nowrap">
@@ -7582,10 +7592,11 @@ export default function App() {
 
                                 {row.type === 'race' && !row.isLastStint && (
                                   <tr
+                                    style={isPitDone ? CHECKERED_BG_STYLE : undefined}
                                     className={`border-y ${stintMode === 'planning'
                                       ? 'bg-indigo-500/5 border-indigo-500/25'
                                       : 'bg-amber-500/5 border-amber-500/20'
-                                      } ${isPitDone ? 'opacity-70' : ''}`}
+                                      } ${isPitDone ? 'opacity-85' : ''}`}
                                   >
                                     <td colSpan={4} className="px-3 py-1">
                                       <div className="flex items-center gap-2 whitespace-nowrap text-[11px]">
@@ -7744,7 +7755,8 @@ export default function App() {
                               if (e.target.closest('input, select, button')) return;
                               toggleStintCollapse(row.id);
                             }}
-                            className={`flex items-stretch overflow-hidden rounded-xl border border-l-4 shadow-md transition-all cursor-pointer ${cardColorClass} ${isStintDone ? 'opacity-70' : ''}`}
+                            style={isStintDone ? CHECKERED_BG_STYLE : undefined}
+                            className={`flex items-stretch overflow-hidden rounded-xl border border-l-4 shadow-md transition-all cursor-pointer ${cardColorClass} ${isStintDone ? 'opacity-85' : ''}`}
                           >
                             <div className="flex-1 min-w-0 p-3.5 space-y-3">
                               <div className="flex items-center justify-between">
@@ -7973,10 +7985,11 @@ export default function App() {
 
                         {row.type === 'race' && !row.isLastStint && (
                           <div
+                            style={isPitDone ? CHECKERED_BG_STYLE : undefined}
                             className={`flex items-stretch overflow-hidden rounded-lg border transition-all ${stintMode === 'planning'
                               ? 'border-indigo-500/40 bg-indigo-500/10'
                               : 'border-amber-500/35 bg-amber-500/10'
-                              } ${isPitDone ? 'opacity-70' : ''}`}
+                              } ${isPitDone ? 'opacity-85' : ''}`}
                           >
                             <div className="flex flex-1 min-w-0 items-center justify-between gap-1.5 px-2 py-1">
                               <div className="flex items-center gap-1.5 min-w-0 text-[10px] overflow-hidden">
