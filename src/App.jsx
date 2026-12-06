@@ -2684,8 +2684,10 @@ export default function App() {
     () => initialStateRef.current.raceHistory || { driverTotals: {}, races: [], driverEntries: {} }
   );
   const [selectedRankingDriver, setSelectedRankingDriver] = useState(null);
+  const [selectedEnduranceRace, setSelectedEnduranceRace] = useState(null);
   const [tiresEndModalTarget, setTiresEndModalTarget] = useState(null);
   const [showRaceRankingModal, setShowRaceRankingModal] = useState(false);
+  const [desktopRankingTab, setDesktopRankingTab] = useState('drivers');
 
   const activeCar = useMemo(
     () => cars[activeCarId] || cars[carOrder[0]] || createDefaultCarState('car-1', true),
@@ -3297,6 +3299,108 @@ export default function App() {
     });
   };
 
+  const applyRaceHistoryDelta = ({ driver, lapsDelta, stintsDelta }) => {
+    if (!driver || driver === 'ND' || (lapsDelta === 0 && stintsDelta === 0)) return;
+    const raceDate = params.raceDate || new Date().toISOString().slice(0, 10);
+    const circuitName = selectedCircuit.name;
+    const finishPos = activeCar?.raceFinishPosition ? Number(activeCar.raceFinishPosition) : null;
+
+    setRaceHistory((prev) => {
+      const prevTotals = prev?.driverTotals || {};
+      const curTotal = prevTotals[driver] || { laps: 0, stints: 0 };
+      const nextLaps = Math.max(0, (Number(curTotal.laps) || 0) + lapsDelta);
+      const nextStints = Math.max(0, (Number(curTotal.stints) || 0) + stintsDelta);
+
+      const prevEntriesMap = prev?.driverEntries || {};
+      const prevList = Array.isArray(prevEntriesMap[driver]) ? [...prevEntriesMap[driver]] : [];
+      const existingIdx = prevList.findIndex(
+        (e) => e.date === raceDate && e.circuit === circuitName
+      );
+      if (existingIdx >= 0) {
+        const updatedLaps = Math.max(0, (Number(prevList[existingIdx].laps) || 0) + lapsDelta);
+        const updatedStints = Math.max(
+          0,
+          (Number(prevList[existingIdx].stints) || 0) + stintsDelta
+        );
+        if (updatedLaps === 0 && updatedStints === 0) {
+          prevList.splice(existingIdx, 1);
+        } else {
+          prevList[existingIdx] = {
+            ...prevList[existingIdx],
+            laps: updatedLaps,
+            stints: updatedStints,
+            ...(finishPos ? { position: finishPos } : {}),
+          };
+        }
+      } else if (lapsDelta > 0 || stintsDelta > 0) {
+        prevList.unshift({
+          date: raceDate,
+          circuit: circuitName,
+          laps: Math.max(0, lapsDelta),
+          stints: Math.max(0, stintsDelta),
+          ...(finishPos ? { position: finishPos } : {}),
+        });
+      }
+
+      const prevRaces = Array.isArray(prev?.races) ? [...prev.races] : [];
+      const raceId = `${raceDate}_${selectedCircuit.id}_${activeCar.id}`;
+      const raceIdx = prevRaces.findIndex((r) => r.id === raceId);
+      if (raceIdx >= 0) {
+        const curRace = { ...prevRaces[raceIdx] };
+        const driversList = Array.isArray(curRace.drivers) ? [...curRace.drivers] : [];
+        const dIdx = driversList.findIndex((d) => d.driver === driver);
+        if (dIdx >= 0) {
+          const nextDLaps = Math.max(0, (Number(driversList[dIdx].laps) || 0) + lapsDelta);
+          const nextDStints = Math.max(0, (Number(driversList[dIdx].stints) || 0) + stintsDelta);
+          if (nextDLaps === 0 && nextDStints === 0) {
+            driversList.splice(dIdx, 1);
+          } else {
+            driversList[dIdx] = { ...driversList[dIdx], laps: nextDLaps, stints: nextDStints };
+          }
+        } else if (lapsDelta > 0 || stintsDelta > 0) {
+          driversList.push({
+            driver,
+            laps: Math.max(0, lapsDelta),
+            stints: Math.max(0, stintsDelta),
+          });
+        }
+        curRace.drivers = driversList.sort((a, b) => b.laps - a.laps);
+        if (finishPos) curRace.position = finishPos;
+        curRace.totalLaps = driversList.reduce((acc, d) => acc + (d.laps || 0), 0);
+        curRace.totalStints = driversList.reduce((acc, d) => acc + (d.stints || 0), 0);
+        prevRaces[raceIdx] = curRace;
+      } else if (lapsDelta > 0 || stintsDelta > 0) {
+        prevRaces.unshift({
+          id: raceId,
+          date: raceDate,
+          circuit: circuitName,
+          carId: activeCar.id,
+          carLabel: activeCar.label,
+          carClass: params.carClass || 'LMGT3',
+          position: finishPos,
+          totalLaps: Math.max(0, lapsDelta),
+          totalStints: Math.max(0, stintsDelta),
+          drivers: [
+            { driver, laps: Math.max(0, lapsDelta), stints: Math.max(0, stintsDelta) },
+          ],
+        });
+      }
+
+      return {
+        ...(prev || {}),
+        races: prevRaces,
+        driverTotals: {
+          ...prevTotals,
+          [driver]: { laps: nextLaps, stints: nextStints },
+        },
+        driverEntries: {
+          ...prevEntriesMap,
+          [driver]: prevList,
+        },
+      };
+    });
+  };
+
   const toggleCompletedItem = (key) => {
     const wasDone = Boolean(completedItems[key]);
     setCompletedItems((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -3306,61 +3410,10 @@ export default function App() {
       if (row && row.type === 'race' && row.driver && row.driver !== 'ND') {
         const deltaSign = wasDone ? -1 : 1;
         const stintLaps = row.laps || 0;
-        const raceDate = params.raceDate || new Date().toISOString().slice(0, 10);
-        const circuitName = selectedCircuit.name;
-
-        setRaceHistory((prev) => {
-          const prevTotals = prev?.driverTotals || {};
-          const curTotal = prevTotals[row.driver] || { laps: 0, stints: 0 };
-          const nextLaps = Math.max(0, (Number(curTotal.laps) || 0) + deltaSign * stintLaps);
-          const nextStints = Math.max(0, (Number(curTotal.stints) || 0) + deltaSign);
-
-          const prevEntriesMap = prev?.driverEntries || {};
-          const prevList = Array.isArray(prevEntriesMap[row.driver])
-            ? [...prevEntriesMap[row.driver]]
-            : [];
-          const existingIdx = prevList.findIndex(
-            (e) => e.date === raceDate && e.circuit === circuitName
-          );
-          if (existingIdx >= 0) {
-            const updatedLaps = Math.max(
-              0,
-              (Number(prevList[existingIdx].laps) || 0) + deltaSign * stintLaps
-            );
-            const updatedStints = Math.max(
-              0,
-              (Number(prevList[existingIdx].stints) || 0) + deltaSign
-            );
-            if (updatedLaps === 0 && updatedStints === 0) {
-              prevList.splice(existingIdx, 1);
-            } else {
-              prevList[existingIdx] = {
-                ...prevList[existingIdx],
-                laps: updatedLaps,
-                stints: updatedStints,
-              };
-            }
-          } else if (deltaSign > 0) {
-            prevList.unshift({
-              date: raceDate,
-              circuit: circuitName,
-              laps: stintLaps,
-              stints: 1,
-            });
-          }
-
-          return {
-            ...(prev || {}),
-            races: prev?.races || [],
-            driverTotals: {
-              ...prevTotals,
-              [row.driver]: { laps: nextLaps, stints: nextStints },
-            },
-            driverEntries: {
-              ...prevEntriesMap,
-              [row.driver]: prevList,
-            },
-          };
+        applyRaceHistoryDelta({
+          driver: row.driver,
+          lapsDelta: deltaSign * stintLaps,
+          stintsDelta: deltaSign,
         });
 
         if (!wasDone) {
@@ -3370,6 +3423,59 @@ export default function App() {
         }
       }
     }
+  };
+
+  const updateCarRaceFinishPosition = (nextPos) => {
+    const cleanPos = nextPos === null || nextPos === undefined || nextPos === ''
+      ? null
+      : Math.max(1, Math.round(Number(nextPos) || 1));
+
+    updateActiveCar((car) => ({
+      ...car,
+      raceFinishPosition: cleanPos,
+    }));
+
+    const raceDate = params.raceDate || new Date().toISOString().slice(0, 10);
+    const circuitName = selectedCircuit.name;
+    const raceId = `${raceDate}_${selectedCircuit.id}_${activeCar.id}`;
+
+    setRaceHistory((prev) => {
+      const prevEntriesMap = prev?.driverEntries || {};
+      const nextEntriesMap = { ...prevEntriesMap };
+      Object.keys(nextEntriesMap).forEach((drv) => {
+        if (!Array.isArray(nextEntriesMap[drv])) return;
+        nextEntriesMap[drv] = nextEntriesMap[drv].map((ent) =>
+          ent.date === raceDate && ent.circuit === circuitName
+            ? { ...ent, position: cleanPos }
+            : ent
+        );
+      });
+
+      const prevRaces = Array.isArray(prev?.races) ? [...prev.races] : [];
+      const raceIdx = prevRaces.findIndex((r) => r.id === raceId);
+      if (raceIdx >= 0) {
+        prevRaces[raceIdx] = { ...prevRaces[raceIdx], position: cleanPos };
+      } else if (cleanPos) {
+        prevRaces.unshift({
+          id: raceId,
+          date: raceDate,
+          circuit: circuitName,
+          carId: activeCar.id,
+          carLabel: activeCar.label,
+          carClass: params.carClass || 'LMGT3',
+          position: cleanPos,
+          totalLaps: 0,
+          totalStints: 0,
+          drivers: [],
+        });
+      }
+
+      return {
+        ...(prev || {}),
+        races: prevRaces,
+        driverEntries: nextEntriesMap,
+      };
+    });
   };
 
   // Calculations: Fuel Ratio & Stint Autonomy
@@ -3897,6 +4003,48 @@ export default function App() {
       notifyMaxDriversLimit();
       return;
     }
+
+    if (stintMode === 'race' && Boolean(completedItems[`stint_${stintNum}`])) {
+      const oldRow = enrichedSchedule.find((r) => r.type === 'race' && r.stintNum === stintNum);
+      if (oldRow) {
+        if (field === 'lapsOverride') {
+          const nextOverrides = {
+            ...(activeStintOverrides || {}),
+            [stintNum]: {
+              ...(activeStintOverrides?.[stintNum] || {}),
+              lapsOverride: value,
+            },
+          };
+          const nextSched = computeCarSchedule({
+            eventConfig,
+            car: { ...activeCar, raceStintOverrides: nextOverrides },
+            stintMode: 'race',
+            telemetry,
+          });
+          const nextRow = nextSched.find((r) => r.type === 'race' && r.stintNum === stintNum);
+          const lapsDelta = (nextRow?.laps || 0) - (oldRow.laps || 0);
+          if (lapsDelta !== 0 && oldRow.driver && oldRow.driver !== 'ND') {
+            applyRaceHistoryDelta({ driver: oldRow.driver, lapsDelta, stintsDelta: 0 });
+          }
+        } else if (field === 'driver' && value !== oldRow.driver) {
+          if (oldRow.driver && oldRow.driver !== 'ND') {
+            applyRaceHistoryDelta({
+              driver: oldRow.driver,
+              lapsDelta: -(oldRow.laps || 0),
+              stintsDelta: -1,
+            });
+          }
+          if (value && value !== 'ND') {
+            applyRaceHistoryDelta({
+              driver: value,
+              lapsDelta: oldRow.laps || 0,
+              stintsDelta: 1,
+            });
+          }
+        }
+      }
+    }
+
     const setter = stintMode === 'race' ? setRaceStintOverrides : setStintOverrides;
     setter((prev) => {
       const base = prev || stintOverrides;
@@ -4051,7 +4199,7 @@ export default function App() {
     const el = mobilePagerRef.current;
     if (!el || !el.clientWidth) return;
     const idx = Math.round(el.scrollLeft / el.clientWidth);
-    if (idx !== mobilePage && idx >= 0 && idx <= 3) {
+    if (idx !== mobilePage && idx >= 0 && idx <= 4) {
       setMobilePage(idx);
     }
   };
@@ -6060,6 +6208,20 @@ export default function App() {
                                           <span className="text-[10px] font-semibold uppercase text-slate-400">
                                             Voltas:
                                           </span>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              updateRaceStint(
+                                                row.stintNum,
+                                                'lapsOverride',
+                                                Math.max(1, (row.laps || 1) - 1)
+                                              )
+                                            }
+                                            className="flex h-7 w-7 items-center justify-center rounded border border-[#334155] bg-[#1e293b] text-xs font-extrabold text-slate-200 hover:border-amber-500/60 hover:text-amber-300 active:scale-95 cursor-pointer"
+                                            title="Diminuir 1 volta"
+                                          >
+                                            -
+                                          </button>
                                           <FreeNumericInput
                                             min={1}
                                             allowDecimal={false}
@@ -6071,8 +6233,22 @@ export default function App() {
                                                 Math.max(1, Math.round(Number(val) || 1))
                                               )
                                             }
-                                            className="w-14 rounded border border-[#334155] bg-[#1e293b] px-1.5 py-1 text-center font-mono text-xs font-bold text-white focus:border-[#eab308] focus:outline-none cursor-pointer"
+                                            className="w-12 rounded border border-[#334155] bg-[#1e293b] px-1 py-1 text-center font-mono text-xs font-bold text-white focus:border-[#eab308] focus:outline-none cursor-pointer"
                                           />
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              updateRaceStint(
+                                                row.stintNum,
+                                                'lapsOverride',
+                                                Math.max(1, (row.laps || 1) + 1)
+                                              )
+                                            }
+                                            className="flex h-7 w-7 items-center justify-center rounded border border-[#334155] bg-[#1e293b] text-xs font-extrabold text-slate-200 hover:border-emerald-500/60 hover:text-emerald-300 active:scale-95 cursor-pointer"
+                                            title="Aumentar 1 volta"
+                                          >
+                                            +
+                                          </button>
                                           <span className="text-[10px] text-slate-400">v</span>
                                           {row.isDurationOverridden && (
                                             <button
@@ -6301,7 +6477,31 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <div className="border-t border-[#334155] bg-slate-800/60 p-3">
+                  <div className="border-t border-[#334155] bg-slate-800/60 p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-[#0f172a]/80 px-3 py-2">
+                      <div className="flex items-center gap-2">
+                        <Trophy className="h-4 w-4 text-[#eab308]" />
+                        <div>
+                          <div className="text-[11px] font-bold text-slate-100">
+                            Posição Final na Categoria
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            {selectedClassMeta.label} • {activeCar.label}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-mono font-bold text-amber-300">P</span>
+                        <FreeNumericInput
+                          min={1}
+                          allowDecimal={false}
+                          placeholder="-"
+                          value={activeCar.raceFinishPosition || ''}
+                          onCommit={(val) => updateCarRaceFinishPosition(val)}
+                          className="w-14 rounded-lg border border-[#334155] bg-[#1e293b] px-2 py-1 text-center font-mono text-sm font-extrabold text-amber-300 focus:border-[#eab308] focus:outline-none cursor-pointer"
+                        />
+                      </div>
+                    </div>
                     <button
                       type="button"
                       onClick={handleClearRace}
@@ -6458,6 +6658,81 @@ export default function App() {
                         </div>
                       </button>
                     ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* PAGE 5 (SWIPE LEFT 3x FROM CENTER): ENDURANCE HISTORY RANKING */}
+            <div className="w-full shrink-0 snap-start px-4 py-4 space-y-4">
+              <div className="rounded-xl border border-[#334155] bg-[#1e293b] p-4 space-y-3">
+                <div className="flex items-center gap-2 border-b border-[#334155] pb-3">
+                  <Flag className="h-4 w-4 text-[#22c55e]" />
+                  <div>
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-100">
+                      Histórico de Endurances
+                    </h2>
+                    <p className="text-[10px] text-slate-400">
+                      Toque em uma corrida para ver quem pilotou
+                    </p>
+                  </div>
+                </div>
+
+                {(raceHistory?.races || []).length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#334155] bg-[#0f172a]/60 p-5 text-center text-xs text-slate-400">
+                    Nenhum endurance registrado ainda no <strong>Modo Corrida</strong>.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {[...(raceHistory?.races || [])]
+                      .sort((a, b) => (a.position || 999) - (b.position || 999))
+                      .map((race) => {
+                        const fmtDate = (iso) => {
+                          if (!iso || !iso.includes('-')) return iso || '—';
+                          const [y, m, d] = iso.split('-');
+                          return `${d}/${m}/${y}`;
+                        };
+                        return (
+                          <button
+                            type="button"
+                            key={`mob-endurance-${race.id}`}
+                            onClick={() => setSelectedEnduranceRace(race)}
+                            className="w-full text-left flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#0f172a]/90 px-3 py-2.5 hover:border-emerald-500/50 transition-colors cursor-pointer"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${
+                                  race.position === 1
+                                    ? 'bg-amber-500/20 text-[#eab308] border border-amber-500/40'
+                                    : race.position === 2
+                                    ? 'bg-slate-400/20 text-slate-200 border border-slate-400/40'
+                                    : race.position === 3
+                                    ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
+                                    : 'bg-slate-800 text-slate-300 border border-[#334155]'
+                                }`}
+                              >
+                                {race.position ? `P${race.position}` : '—'}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="truncate text-xs font-bold text-white">
+                                  {race.circuit}
+                                </div>
+                                <div className="text-[10px] font-mono text-slate-400">
+                                  {fmtDate(race.date)} {race.carLabel ? `• ${race.carLabel}` : ''}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="font-mono text-xs font-bold text-[#22c55e]">
+                                {(race.drivers || []).length} pil.
+                              </div>
+                              <div className="font-mono text-[10px] text-slate-400">
+                                {race.totalLaps || 0}v
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
                   </div>
                 )}
               </div>
@@ -7363,6 +7638,20 @@ export default function App() {
                                     {stintMode === 'race' && row.type === 'race' ? (
                                       <div className="inline-flex flex-col items-center gap-0.5">
                                         <div className="inline-flex items-center gap-1">
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              updateRaceStint(
+                                                row.stintNum,
+                                                'lapsOverride',
+                                                Math.max(1, (row.laps || 1) - 1)
+                                              )
+                                            }
+                                            className="flex h-6 w-6 items-center justify-center rounded border border-[#334155] bg-[#0f172a] text-xs font-extrabold text-slate-200 hover:border-amber-500/60 hover:text-amber-300 active:scale-95 cursor-pointer"
+                                            title="Diminuir 1 volta"
+                                          >
+                                            -
+                                          </button>
                                           <FreeNumericInput
                                             min={1}
                                             allowDecimal={false}
@@ -7374,8 +7663,22 @@ export default function App() {
                                                 Math.max(1, Math.round(Number(val) || 1))
                                               )
                                             }
-                                            className="w-12 rounded border border-[#334155] bg-[#0f172a] px-1 py-0.5 text-center text-xs font-bold text-slate-100 focus:border-[#eab308] focus:outline-none cursor-pointer"
+                                            className="w-11 rounded border border-[#334155] bg-[#0f172a] px-1 py-0.5 text-center text-xs font-bold text-slate-100 focus:border-[#eab308] focus:outline-none cursor-pointer"
                                           />
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              updateRaceStint(
+                                                row.stintNum,
+                                                'lapsOverride',
+                                                Math.max(1, (row.laps || 1) + 1)
+                                              )
+                                            }
+                                            className="flex h-6 w-6 items-center justify-center rounded border border-[#334155] bg-[#0f172a] text-xs font-extrabold text-slate-200 hover:border-emerald-500/60 hover:text-emerald-300 active:scale-95 cursor-pointer"
+                                            title="Aumentar 1 volta"
+                                          >
+                                            +
+                                          </button>
                                           <span className="text-slate-400">v</span>
                                           {row.isDurationOverridden && (
                                             <button
@@ -7692,7 +7995,22 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <div className="hidden md:flex justify-end border-t border-[#334155] bg-slate-800/60 px-4 py-3">
+                  <div className="hidden md:flex items-center justify-between gap-4 border-t border-[#334155] bg-slate-800/60 px-4 py-3">
+                    <div className="flex items-center gap-2.5 rounded-lg border border-amber-500/30 bg-[#0f172a]/80 px-3 py-1.5">
+                      <Trophy className="h-4 w-4 text-[#eab308]" />
+                      <span className="text-xs font-bold text-slate-200">
+                        Posição na Categoria ({selectedClassMeta.label}):
+                      </span>
+                      <span className="text-xs font-mono font-bold text-amber-300">P</span>
+                      <FreeNumericInput
+                        min={1}
+                        allowDecimal={false}
+                        placeholder="-"
+                        value={activeCar.raceFinishPosition || ''}
+                        onCommit={(val) => updateCarRaceFinishPosition(val)}
+                        className="w-14 rounded-lg border border-[#334155] bg-[#1e293b] px-2 py-1 text-center font-mono text-sm font-extrabold text-amber-300 focus:border-[#eab308] focus:outline-none cursor-pointer"
+                      />
+                    </div>
                     <button
                       type="button"
                       onClick={handleClearRace}
@@ -9446,23 +9764,111 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <Trophy className="h-4 w-4 text-[#eab308]" />
                 <div>
-                  <h3 className="text-sm font-bold text-white">Ranking de Pilotos (Histórico)</h3>
+                  <h3 className="text-sm font-bold text-white">
+                    {desktopRankingTab === 'drivers'
+                      ? 'Ranking de Pilotos (Histórico)'
+                      : 'Histórico de Endurances'}
+                  </h3>
                   <p className="text-[11px] text-slate-400">
-                    Acumulado das corridas gravadas no Modo Corrida
+                    {desktopRankingTab === 'drivers'
+                      ? 'Toque no piloto para ver os endurances e posições'
+                      : 'Toque no endurance para ver quem pilotou'}
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowRaceRankingModal(false)}
-                className="rounded-lg border border-[#334155] bg-[#0f172a] p-1 text-slate-400 hover:text-white cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-lg border border-[#334155] bg-[#0f172a] p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setDesktopRankingTab('drivers')}
+                    className={`rounded-md px-2.5 py-1 cursor-pointer ${
+                      desktopRankingTab === 'drivers'
+                        ? 'bg-[#eab308] text-slate-950'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Pilotos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDesktopRankingTab('races')}
+                    className={`rounded-md px-2.5 py-1 cursor-pointer ${
+                      desktopRankingTab === 'races'
+                        ? 'bg-[#22c55e] text-slate-950'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Endurances ({(raceHistory?.races || []).length})
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowRaceRankingModal(false)}
+                  className="rounded-lg border border-[#334155] bg-[#0f172a] p-1 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <div className="p-4 space-y-2 overflow-y-auto">
-              {savedRaceRanking.length === 0 ? (
+              {desktopRankingTab === 'races' ? (
+                (raceHistory?.races || []).length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#334155] bg-[#1e293b]/50 p-6 text-center text-xs text-slate-400">
+                    Nenhum endurance registrado ainda no <strong>Modo Corrida</strong>.
+                  </div>
+                ) : (
+                  [...(raceHistory?.races || [])]
+                    .sort((a, b) => (a.position || 999) - (b.position || 999))
+                    .map((race) => {
+                      const fmtDate = (iso) => {
+                        if (!iso || !iso.includes('-')) return iso || '—';
+                        const [y, m, d] = iso.split('-');
+                        return `${d}/${m}/${y}`;
+                      };
+                      return (
+                        <button
+                          type="button"
+                          key={`desk-endurance-${race.id}`}
+                          onClick={() => setSelectedEnduranceRace(race)}
+                          className="w-full text-left flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#1e293b]/80 px-3.5 py-2.5 hover:border-emerald-500/50 transition-colors cursor-pointer"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${
+                                race.position === 1
+                                  ? 'bg-amber-500/20 text-[#eab308] border border-amber-500/40'
+                                  : race.position === 2
+                                  ? 'bg-slate-400/20 text-slate-200 border border-slate-400/40'
+                                  : race.position === 3
+                                  ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
+                                  : 'bg-slate-800 text-slate-300 border border-[#334155]'
+                              }`}
+                            >
+                              {race.position ? `P${race.position}` : '—'}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-bold text-white">
+                                {race.circuit}
+                              </div>
+                              <div className="text-[11px] font-mono text-slate-400">
+                                {fmtDate(race.date)} {race.carLabel ? `• ${race.carLabel}` : ''}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="font-mono text-sm font-extrabold text-[#22c55e]">
+                              {(race.drivers || []).length} pil.
+                            </div>
+                            <div className="font-mono text-[10px] text-slate-400">
+                              {race.totalLaps || 0} voltas
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })
+                )
+              ) : savedRaceRanking.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-[#334155] bg-[#1e293b]/50 p-6 text-center text-xs text-slate-400">
                   Nenhuma corrida gravada ainda. No <strong>Modo Corrida</strong>, clique em <strong>Finalizar Corrida (Gravar)</strong> abaixo dos stints.
                 </div>
@@ -9667,10 +10073,27 @@ export default function App() {
                       key={`drv-hist-${idx}`}
                       className="flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#1e293b]/80 px-3.5 py-2.5 text-xs"
                     >
-                      <div className="min-w-0">
-                        <div className="truncate font-bold text-slate-100">{ent.circuit}</div>
-                        <div className="font-mono text-[11px] text-slate-400">
-                          {fmtDate(ent.date)}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {ent.position && (
+                          <span
+                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-extrabold ${
+                              ent.position === 1
+                                ? 'bg-amber-500/20 text-[#eab308] border border-amber-500/40'
+                                : ent.position === 2
+                                ? 'bg-slate-400/20 text-slate-200 border border-slate-400/40'
+                                : ent.position === 3
+                                ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
+                                : 'bg-slate-800 text-slate-300 border border-[#334155]'
+                            }`}
+                          >
+                            P{ent.position}
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <div className="truncate font-bold text-slate-100">{ent.circuit}</div>
+                          <div className="font-mono text-[11px] text-slate-400">
+                            {fmtDate(ent.date)}
+                          </div>
                         </div>
                       </div>
                       <div className="text-right shrink-0 font-mono">
@@ -9678,6 +10101,91 @@ export default function App() {
                         <div className="text-[11px] text-slate-400">
                           {ent.stints} {ent.stints === 1 ? 'stint' : 'stints'}
                         </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ENDURANCE RACE DRIVERS DETAIL MODAL */}
+      {selectedEnduranceRace && (() => {
+        const fmtDate = (iso) => {
+          if (!iso || !iso.includes('-')) return iso || '—';
+          const [y, m, d] = iso.split('-');
+          return `${d}/${m}/${y}`;
+        };
+        const drivers = Array.isArray(selectedEnduranceRace.drivers)
+          ? selectedEnduranceRace.drivers
+          : [];
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            onClick={() => setSelectedEnduranceRace(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[80vh] w-full max-w-md flex-col rounded-2xl border border-[#334155] bg-[#0f172a] shadow-2xl overflow-hidden"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-[#334155] bg-[#1e293b] px-4 py-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${
+                      selectedEnduranceRace.position === 1
+                        ? 'bg-amber-500/20 text-[#eab308] border border-amber-500/40'
+                        : selectedEnduranceRace.position === 2
+                        ? 'bg-slate-400/20 text-slate-200 border border-slate-400/40'
+                        : selectedEnduranceRace.position === 3
+                        ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
+                        : 'bg-slate-800 text-slate-300 border border-[#334155]'
+                    }`}
+                  >
+                    {selectedEnduranceRace.position ? `P${selectedEnduranceRace.position}` : '—'}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-bold text-white">
+                      {selectedEnduranceRace.circuit}
+                    </h3>
+                    <p className="text-[11px] font-mono text-slate-400">
+                      {fmtDate(selectedEnduranceRace.date)}{' '}
+                      {selectedEnduranceRace.carLabel ? `• ${selectedEnduranceRace.carLabel}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedEnduranceRace(null)}
+                  className="rounded-lg border border-[#334155] bg-[#0f172a] p-1 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="p-4 overflow-y-auto space-y-2">
+                {drivers.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#334155] bg-[#1e293b]/50 p-5 text-center text-xs text-slate-400">
+                    Nenhum piloto registrado nesta corrida ainda.
+                  </div>
+                ) : (
+                  drivers.map((d) => (
+                    <div
+                      key={`end-drv-${d.driver}`}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#1e293b]/80 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <DriverAvatar90s driver={d.driver} size={30} />
+                        <div className="min-w-0">
+                          <div className="truncate font-bold text-white">{d.driver}</div>
+                          <div className="font-mono text-[11px] text-slate-400">
+                            {d.stints} {d.stints === 1 ? 'stint' : 'stints'}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="font-mono font-extrabold text-[#22c55e] shrink-0">
+                        {d.laps} voltas
                       </div>
                     </div>
                   ))
