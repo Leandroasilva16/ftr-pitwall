@@ -42,20 +42,23 @@ A simulação segue a ordem física real dos boxes no **LMU**:
 
 ### Etapa 1 — Mangueira de Combustível / Energia Virtual (`refuelSec`)
 - **WEC:**
-  $$\text{refuelSec} = \frac{\Delta\text{Energia (\%)}}{2.5} + 3\text{s}$$
+  $$\text{refuelSec} = (\Delta\text{Energia (\%)} \times 0.36) + 3\text{s}$$
+  *(em 100% / 90L = **39s** em média)*
 - **ELMS:**
   $$\text{refuelSec} = \frac{\Delta\text{Litros (L)}}{2.5} + 3\text{s}$$
+  *(em 90L = **39s** em média)*
 - Os **3 segundos fixos** representam o acoplamento, desacoplamento da mangueira e acionamento dos *air jacks*. Se não houver reabastecimento (`delta <= 0` ou `driver_swap_only`), `refuelSec = 0`.
 
 ### Etapa 2 — Troca de Piloto em Paralelo (`baseWithSwapSec`)
-- No LMU, a troca de piloto ocorre **simultaneamente** ao reabastecimento e dura **25 segundos**.
+- No LMU, a troca de piloto ocorre **simultaneamente** ao reabastecimento e dura **25 segundos** (totalizando os mesmos **39s** quando junto de abastecimento completo).
 - Se houver troca de piloto (`swapActive`), aplica-se:
   $$\text{baseWithSwapSec} = \max(\text{refuelSec},\ 25\text{s})$$
 
 ### Etapa 3 — Troca Sequencial de Pneus (`tireSec`)
-- Os mecânicos só iniciam a troca de pneus **após** desconectar a mangueira, um pneu por vez:
-  - **LMGT3 / GTE:** `8,5s` por pneu (`34s` para 4 pneus, `17s` para 2 pneus).
-  - **Hypercar / LMP2 / LMP3:** `8,0s` por pneu (`32s` para 4 pneus, `16s` para 2 pneus).
+- Valores calibrados com base em telemetria real de corrida:
+  - **4 pneus (`4_tires_fuel` / `4_tires_swap_fuel`):** **`+13s`** *(total com abastecimento completo = **52s**)*
+  - **2 pneus (`2_tires_fuel` / `2_tires_swap_fuel`):** **`+7s`** *(total com abastecimento completo = **46s**)*
+  - **0 pneus (`fuel_only` / `swap_fuel` / `driver_swap_only`):** **`0s`**
 
 ### Etapa 4 — Tempo Parado e Pitlane Loss (`stationarySec` e `totalSec`)
 - **Tempo parado no box:** $\text{stationarySec} = \text{baseWithSwapSec} + \text{tireSec}$

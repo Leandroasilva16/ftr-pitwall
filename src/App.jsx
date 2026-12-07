@@ -1426,13 +1426,12 @@ function calculatePitStopDetails({
       neededLiters = fillToMax ? tankL : Math.min(tankL, Math.max(0, targetLaps * fuelPerLap));
       deltaEnergyPct = Math.min(100, Math.max(0, neededEnergyPct - Math.max(0, remainingEnergyPct)));
       deltaLiters = Math.min(tankL, Math.max(0, neededLiters - Math.max(0, remainingFuelL)));
-      refuelSec = deltaEnergyPct > 0 ? deltaEnergyPct / 2.5 + 3 : 0;
+      refuelSec = deltaEnergyPct > 0 ? deltaEnergyPct * 0.36 + 3 : 0;
     }
   }
 
   const tiresCount = getTireCountForScenario(scenarioId);
-  const perTireSec = carClass === 'LMGT3' || carClass === 'GTE' ? 8.5 : 8.0;
-  const tireSec = tiresCount * perTireSec;
+  const tireSec = tiresCount === 4 ? 13 : tiresCount === 2 ? 7 : 0;
 
   const scenarioHasSwap =
     scenarioId === 'driver_swap_only' ||
@@ -3299,11 +3298,38 @@ export default function App() {
     });
   };
 
+  const normalizeFinishPosition = (pos) => {
+    if (pos === 'DNF') return 'DNF';
+    if (pos === null || pos === undefined || pos === '') return null;
+    const n = Math.round(Number(pos));
+    return Number.isNaN(n) || n < 1 ? null : n;
+  };
+
+  const formatFinishPositionLabel = (pos) => {
+    if (pos === 'DNF') return 'DNF';
+    if (!pos) return '—';
+    return `P${pos}`;
+  };
+
+  const getFinishPositionBadgeClass = (pos) => {
+    if (pos === 'DNF') return 'bg-red-500/20 text-red-300 border border-red-500/40';
+    if (pos === 1) return 'bg-amber-500/20 text-[#eab308] border border-amber-500/40';
+    if (pos === 2) return 'bg-slate-400/20 text-slate-200 border border-slate-400/40';
+    if (pos === 3) return 'bg-orange-500/20 text-orange-300 border border-orange-500/40';
+    return 'bg-slate-800 text-slate-300 border border-[#334155]';
+  };
+
+  const getFinishPositionSortRank = (pos) => {
+    if (pos === 'DNF') return 998;
+    const n = Number(pos);
+    return !n || Number.isNaN(n) ? 999 : n;
+  };
+
   const applyRaceHistoryDelta = ({ driver, lapsDelta, stintsDelta }) => {
     if (!driver || driver === 'ND' || (lapsDelta === 0 && stintsDelta === 0)) return;
     const raceDate = params.raceDate || new Date().toISOString().slice(0, 10);
     const circuitName = selectedCircuit.name;
-    const finishPos = activeCar?.raceFinishPosition ? Number(activeCar.raceFinishPosition) : null;
+    const finishPos = normalizeFinishPosition(activeCar?.raceFinishPosition);
 
     setRaceHistory((prev) => {
       const prevTotals = prev?.driverTotals || {};
@@ -3364,10 +3390,10 @@ export default function App() {
             stints: Math.max(0, stintsDelta),
           });
         }
-        curRace.drivers = driversList.sort((a, b) => b.laps - a.laps);
+        curRace.drivers = driversList.sort((a, b) => (Number(b.laps) || 0) - (Number(a.laps) || 0));
         if (finishPos) curRace.position = finishPos;
-        curRace.totalLaps = driversList.reduce((acc, d) => acc + (d.laps || 0), 0);
-        curRace.totalStints = driversList.reduce((acc, d) => acc + (d.stints || 0), 0);
+        curRace.totalLaps = driversList.reduce((acc, d) => acc + (Number(d.laps) || 0), 0);
+        curRace.totalStints = driversList.reduce((acc, d) => acc + (Number(d.stints) || 0), 0);
         prevRaces[raceIdx] = curRace;
       } else if (lapsDelta > 0 || stintsDelta > 0) {
         prevRaces.unshift({
@@ -3426,9 +3452,7 @@ export default function App() {
   };
 
   const updateCarRaceFinishPosition = (nextPos) => {
-    const cleanPos = nextPos === null || nextPos === undefined || nextPos === ''
-      ? null
-      : Math.max(1, Math.round(Number(nextPos) || 1));
+    const cleanPos = normalizeFinishPosition(nextPos);
 
     updateActiveCar((car) => ({
       ...car,
@@ -6496,10 +6520,26 @@ export default function App() {
                           min={1}
                           allowDecimal={false}
                           placeholder="-"
-                          value={activeCar.raceFinishPosition || ''}
+                          value={activeCar.raceFinishPosition === 'DNF' ? '' : (activeCar.raceFinishPosition || '')}
                           onCommit={(val) => updateCarRaceFinishPosition(val)}
-                          className="w-14 rounded-lg border border-[#334155] bg-[#1e293b] px-2 py-1 text-center font-mono text-sm font-extrabold text-amber-300 focus:border-[#eab308] focus:outline-none cursor-pointer"
+                          className="w-12 rounded-lg border border-[#334155] bg-[#1e293b] px-2 py-1 text-center font-mono text-sm font-extrabold text-amber-300 focus:border-[#eab308] focus:outline-none cursor-pointer"
                         />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateCarRaceFinishPosition(
+                              activeCar.raceFinishPosition === 'DNF' ? null : 'DNF'
+                            )
+                          }
+                          className={`rounded-lg border px-2 py-1 text-[11px] font-extrabold uppercase tracking-wider transition-colors cursor-pointer ${
+                            activeCar.raceFinishPosition === 'DNF'
+                              ? 'border-red-500 bg-red-500/25 text-red-200'
+                              : 'border-[#334155] bg-[#1e293b] text-slate-400 hover:border-red-500/50 hover:text-red-300'
+                          }`}
+                          title="Marcar corrida como DNF (não completou)"
+                        >
+                          DNF
+                        </button>
                       </div>
                     </div>
                     <button
@@ -6685,13 +6725,22 @@ export default function App() {
                 ) : (
                   <div className="space-y-2">
                     {[...(raceHistory?.races || [])]
-                      .sort((a, b) => (a.position || 999) - (b.position || 999))
+                      .sort(
+                        (a, b) =>
+                          getFinishPositionSortRank(a.position) -
+                          getFinishPositionSortRank(b.position)
+                      )
                       .map((race) => {
                         const fmtDate = (iso) => {
                           if (!iso || !iso.includes('-')) return iso || '—';
                           const [y, m, d] = iso.split('-');
                           return `${d}/${m}/${y}`;
                         };
+                        const raceDrivers = Array.isArray(race.drivers) ? race.drivers : [];
+                        const computedTotalLaps =
+                          raceDrivers.length > 0
+                            ? raceDrivers.reduce((acc, d) => acc + (Number(d.laps) || 0), 0)
+                            : Number(race.totalLaps) || 0;
                         return (
                           <button
                             type="button"
@@ -6701,17 +6750,11 @@ export default function App() {
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <span
-                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${
-                                  race.position === 1
-                                    ? 'bg-amber-500/20 text-[#eab308] border border-amber-500/40'
-                                    : race.position === 2
-                                    ? 'bg-slate-400/20 text-slate-200 border border-slate-400/40'
-                                    : race.position === 3
-                                    ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
-                                    : 'bg-slate-800 text-slate-300 border border-[#334155]'
-                                }`}
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${getFinishPositionBadgeClass(
+                                  race.position
+                                )}`}
                               >
-                                {race.position ? `P${race.position}` : '—'}
+                                {formatFinishPositionLabel(race.position)}
                               </span>
                               <div className="min-w-0">
                                 <div className="truncate text-xs font-bold text-white">
@@ -6724,10 +6767,10 @@ export default function App() {
                             </div>
                             <div className="text-right shrink-0">
                               <div className="font-mono text-xs font-bold text-[#22c55e]">
-                                {(race.drivers || []).length} pil.
+                                {raceDrivers.length} pil.
                               </div>
                               <div className="font-mono text-[10px] text-slate-400">
-                                {race.totalLaps || 0}v
+                                {computedTotalLaps}v
                               </div>
                             </div>
                           </button>
@@ -8006,10 +8049,26 @@ export default function App() {
                         min={1}
                         allowDecimal={false}
                         placeholder="-"
-                        value={activeCar.raceFinishPosition || ''}
+                        value={activeCar.raceFinishPosition === 'DNF' ? '' : (activeCar.raceFinishPosition || '')}
                         onCommit={(val) => updateCarRaceFinishPosition(val)}
-                        className="w-14 rounded-lg border border-[#334155] bg-[#1e293b] px-2 py-1 text-center font-mono text-sm font-extrabold text-amber-300 focus:border-[#eab308] focus:outline-none cursor-pointer"
+                        className="w-12 rounded-lg border border-[#334155] bg-[#1e293b] px-2 py-1 text-center font-mono text-sm font-extrabold text-amber-300 focus:border-[#eab308] focus:outline-none cursor-pointer"
                       />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateCarRaceFinishPosition(
+                            activeCar.raceFinishPosition === 'DNF' ? null : 'DNF'
+                          )
+                        }
+                        className={`rounded-lg border px-2 py-1 text-[11px] font-extrabold uppercase tracking-wider transition-colors cursor-pointer ${
+                          activeCar.raceFinishPosition === 'DNF'
+                            ? 'border-red-500 bg-red-500/25 text-red-200'
+                            : 'border-[#334155] bg-[#1e293b] text-slate-400 hover:border-red-500/50 hover:text-red-300'
+                        }`}
+                        title="Marcar corrida como DNF (não completou)"
+                      >
+                        DNF
+                      </button>
                     </div>
                     <button
                       type="button"
@@ -9819,13 +9878,22 @@ export default function App() {
                   </div>
                 ) : (
                   [...(raceHistory?.races || [])]
-                    .sort((a, b) => (a.position || 999) - (b.position || 999))
+                    .sort(
+                      (a, b) =>
+                        getFinishPositionSortRank(a.position) -
+                        getFinishPositionSortRank(b.position)
+                    )
                     .map((race) => {
                       const fmtDate = (iso) => {
                         if (!iso || !iso.includes('-')) return iso || '—';
                         const [y, m, d] = iso.split('-');
                         return `${d}/${m}/${y}`;
                       };
+                      const raceDrivers = Array.isArray(race.drivers) ? race.drivers : [];
+                      const computedTotalLaps =
+                        raceDrivers.length > 0
+                          ? raceDrivers.reduce((acc, d) => acc + (Number(d.laps) || 0), 0)
+                          : Number(race.totalLaps) || 0;
                       return (
                         <button
                           type="button"
@@ -9835,17 +9903,11 @@ export default function App() {
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <span
-                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${
-                                race.position === 1
-                                  ? 'bg-amber-500/20 text-[#eab308] border border-amber-500/40'
-                                  : race.position === 2
-                                  ? 'bg-slate-400/20 text-slate-200 border border-slate-400/40'
-                                  : race.position === 3
-                                  ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
-                                  : 'bg-slate-800 text-slate-300 border border-[#334155]'
-                              }`}
+                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${getFinishPositionBadgeClass(
+                                race.position
+                              )}`}
                             >
-                              {race.position ? `P${race.position}` : '—'}
+                              {formatFinishPositionLabel(race.position)}
                             </span>
                             <div className="min-w-0">
                               <div className="truncate text-xs font-bold text-white">
@@ -9858,10 +9920,10 @@ export default function App() {
                           </div>
                           <div className="text-right shrink-0">
                             <div className="font-mono text-sm font-extrabold text-[#22c55e]">
-                              {(race.drivers || []).length} pil.
+                              {raceDrivers.length} pil.
                             </div>
                             <div className="font-mono text-[10px] text-slate-400">
-                              {race.totalLaps || 0} voltas
+                              {computedTotalLaps} voltas
                             </div>
                           </div>
                         </button>
@@ -10076,17 +10138,11 @@ export default function App() {
                       <div className="flex items-center gap-2.5 min-w-0">
                         {ent.position && (
                           <span
-                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-extrabold ${
-                              ent.position === 1
-                                ? 'bg-amber-500/20 text-[#eab308] border border-amber-500/40'
-                                : ent.position === 2
-                                ? 'bg-slate-400/20 text-slate-200 border border-slate-400/40'
-                                : ent.position === 3
-                                ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
-                                : 'bg-slate-800 text-slate-300 border border-[#334155]'
-                            }`}
+                            className={`flex h-7 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-extrabold ${getFinishPositionBadgeClass(
+                              ent.position
+                            )}`}
                           >
-                            P{ent.position}
+                            {formatFinishPositionLabel(ent.position)}
                           </span>
                         )}
                         <div className="min-w-0">
@@ -10133,17 +10189,11 @@ export default function App() {
               <div className="flex items-center justify-between gap-2 border-b border-[#334155] bg-[#1e293b] px-4 py-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${
-                      selectedEnduranceRace.position === 1
-                        ? 'bg-amber-500/20 text-[#eab308] border border-amber-500/40'
-                        : selectedEnduranceRace.position === 2
-                        ? 'bg-slate-400/20 text-slate-200 border border-slate-400/40'
-                        : selectedEnduranceRace.position === 3
-                        ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
-                        : 'bg-slate-800 text-slate-300 border border-[#334155]'
-                    }`}
+                    className={`flex h-8 w-9 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${getFinishPositionBadgeClass(
+                      selectedEnduranceRace.position
+                    )}`}
                   >
-                    {selectedEnduranceRace.position ? `P${selectedEnduranceRace.position}` : '—'}
+                    {formatFinishPositionLabel(selectedEnduranceRace.position)}
                   </span>
                   <div className="min-w-0">
                     <h3 className="truncate text-sm font-bold text-white">

@@ -154,17 +154,16 @@ Desconta-se o saldo restante estimado ao entrar no box (`remainingFuelL` e, no W
 
 ### Passo 3 — Tempo Parado no Box (`stationarySec`)
 1. **Tempo de Mangueira (`refuelSec`):**
-   - **WEC:** `deltaEnergyPct > 0 ? (deltaEnergyPct / 2.5 + 3) : 0` *(vazão de 2,5%/s + 3s de acoplamento/desacoplamento e air jacks)*
-   - **ELMS:** `deltaLiters > 0 ? (deltaLiters / 2.5 + 3) : 0` *(vazão de 2,5 L/s + 3s fixos)*
+   - **WEC:** `deltaEnergyPct > 0 ? (deltaEnergyPct * 0.36 + 3) : 0` *(100% / 90L = **39s** em média)*
+   - **ELMS:** `deltaLiters > 0 ? (deltaLiters / 2.5 + 3) : 0` *(90L = **39s** em média)*
 2. **Troca de Piloto em Paralelo:**
-   - Ocorre simultaneamente ao reabastecimento e leva **25s** (ativada quando há troca de piloto entre `Stint i` e `Stint i + 1`, ou no cenário `driver_swap_only`).
+   - Ocorre simultaneamente ao reabastecimento e leva **25s** (mantendo **39s** junto de abastecimento completo).
    - `baseWithSwapSec = swapActive ? Math.max(refuelSec, 25) : refuelSec`
 3. **Troca Sequencial de Pneus (`tireSec`):**
-   - No LMU, os pneus só são trocados **após** a desconexão da mangueira, um por vez:
-     - **4 pneus (`4_tires_fuel`):** `4 × tempoPorPneu`
-     - **2 pneus (`2_tires_fuel`):** `2 × tempoPorPneu`
-     - **0 pneus (`fuel_only` / `driver_swap_only`):** `0s`
-   - `tempoPorPneu`: **`8,5s`** para `LMGT3` / `GTE` e **`8,0s`** para `Hypercar` / `LMP2` / `LMP3`.
+   - Calibrado com base real de corrida:
+     - **4 pneus (`4_tires_fuel` / `4_tires_swap_fuel`):** **`+13s`** *(total com abastecimento completo = **52s**)*
+     - **2 pneus (`2_tires_fuel` / `2_tires_swap_fuel`):** **`+7s`** *(total com abastecimento completo = **46s**)*
+     - **0 pneus (`fuel_only` / `swap_fuel` / `driver_swap_only`):** **`0s`**
 4. **Tempo Parado Total:**
    - `stationarySec = baseWithSwapSec + tireSec`
 
