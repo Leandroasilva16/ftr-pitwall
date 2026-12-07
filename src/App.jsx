@@ -6725,12 +6725,18 @@ export default function App() {
                 ) : (
                   <div className="space-y-2">
                     {[...(raceHistory?.races || [])]
-                      .sort(
-                        (a, b) =>
+                      .sort((a, b) => {
+                        const yA = parseInt(String(a.date || '').slice(0, 4), 10) || 2026;
+                        const yB = parseInt(String(b.date || '').slice(0, 4), 10) || 2026;
+                        if (yB !== yA) return yB - yA;
+                        return (
                           getFinishPositionSortRank(a.position) -
                           getFinishPositionSortRank(b.position)
-                      )
-                      .map((race) => {
+                        );
+                      })
+                      .map((race, idx, arr) => {
+                        const raceYear = String(race.date || '').slice(0, 4) || '2026';
+                        const prevYear = idx > 0 ? String(arr[idx - 1].date || '').slice(0, 4) || '2026' : raceYear;
                         const fmtDate = (iso) => {
                           if (!iso || !iso.includes('-')) return iso || '—';
                           const [y, m, d] = iso.split('-');
@@ -6742,38 +6748,48 @@ export default function App() {
                             ? raceDrivers.reduce((acc, d) => acc + (Number(d.laps) || 0), 0)
                             : Number(race.totalLaps) || 0;
                         return (
-                          <button
-                            type="button"
-                            key={`mob-endurance-${race.id}`}
-                            onClick={() => setSelectedEnduranceRace(race)}
-                            className="w-full text-left flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#0f172a]/90 px-3 py-2.5 hover:border-emerald-500/50 transition-colors cursor-pointer"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <span
-                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${getFinishPositionBadgeClass(
-                                  race.position
-                                )}`}
-                              >
-                                {formatFinishPositionLabel(race.position)}
-                              </span>
-                              <div className="min-w-0">
-                                <div className="truncate text-xs font-bold text-white">
-                                  {race.circuit}
+                          <React.Fragment key={`mob-endurance-${race.id}`}>
+                            {idx > 0 && raceYear !== prevYear && (
+                              <div className="flex items-center gap-2 py-1">
+                                <div className="h-px flex-1 bg-[#334155]" />
+                                <span className="font-mono text-[10px] font-bold tracking-wider text-slate-400">
+                                  {raceYear}
+                                </span>
+                                <div className="h-px flex-1 bg-[#334155]" />
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setSelectedEnduranceRace(race)}
+                              className="w-full text-left flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#0f172a]/90 px-3 py-2.5 hover:border-emerald-500/50 transition-colors cursor-pointer"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${getFinishPositionBadgeClass(
+                                    race.position
+                                  )}`}
+                                >
+                                  {formatFinishPositionLabel(race.position)}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="truncate text-xs font-bold text-white">
+                                    {race.circuit}
+                                  </div>
+                                  <div className="text-[10px] font-mono text-slate-400">
+                                    {fmtDate(race.date)} {race.carLabel ? `• ${race.carLabel}` : ''}
+                                  </div>
                                 </div>
-                                <div className="text-[10px] font-mono text-slate-400">
-                                  {fmtDate(race.date)} {race.carLabel ? `• ${race.carLabel}` : ''}
+                              </div>
+                              <div className="text-right shrink-0">
+                                <div className="font-mono text-xs font-bold text-[#22c55e]">
+                                  {raceDrivers.length} pil.
+                                </div>
+                                <div className="font-mono text-[10px] text-slate-400">
+                                  {computedTotalLaps}v
                                 </div>
                               </div>
-                            </div>
-                            <div className="text-right shrink-0">
-                              <div className="font-mono text-xs font-bold text-[#22c55e]">
-                                {raceDrivers.length} pil.
-                              </div>
-                              <div className="font-mono text-[10px] text-slate-400">
-                                {computedTotalLaps}v
-                              </div>
-                            </div>
-                          </button>
+                            </button>
+                          </React.Fragment>
                         );
                       })}
                   </div>
@@ -9878,12 +9894,18 @@ export default function App() {
                   </div>
                 ) : (
                   [...(raceHistory?.races || [])]
-                    .sort(
-                      (a, b) =>
+                    .sort((a, b) => {
+                      const yA = parseInt(String(a.date || '').slice(0, 4), 10) || 2026;
+                      const yB = parseInt(String(b.date || '').slice(0, 4), 10) || 2026;
+                      if (yB !== yA) return yB - yA;
+                      return (
                         getFinishPositionSortRank(a.position) -
                         getFinishPositionSortRank(b.position)
-                    )
-                    .map((race) => {
+                      );
+                    })
+                    .map((race, idx, arr) => {
+                      const raceYear = String(race.date || '').slice(0, 4) || '2026';
+                      const prevYear = idx > 0 ? String(arr[idx - 1].date || '').slice(0, 4) || '2026' : raceYear;
                       const fmtDate = (iso) => {
                         if (!iso || !iso.includes('-')) return iso || '—';
                         const [y, m, d] = iso.split('-');
@@ -9895,38 +9917,48 @@ export default function App() {
                           ? raceDrivers.reduce((acc, d) => acc + (Number(d.laps) || 0), 0)
                           : Number(race.totalLaps) || 0;
                       return (
-                        <button
-                          type="button"
-                          key={`desk-endurance-${race.id}`}
-                          onClick={() => setSelectedEnduranceRace(race)}
-                          className="w-full text-left flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#1e293b]/80 px-3.5 py-2.5 hover:border-emerald-500/50 transition-colors cursor-pointer"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <span
-                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${getFinishPositionBadgeClass(
-                                race.position
-                              )}`}
-                            >
-                              {formatFinishPositionLabel(race.position)}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="truncate text-xs font-bold text-white">
-                                {race.circuit}
+                        <React.Fragment key={`desk-endurance-${race.id}`}>
+                          {idx > 0 && raceYear !== prevYear && (
+                            <div className="flex items-center gap-2 py-1">
+                              <div className="h-px flex-1 bg-[#334155]" />
+                              <span className="font-mono text-[10px] font-bold tracking-wider text-slate-400">
+                                {raceYear}
+                              </span>
+                              <div className="h-px flex-1 bg-[#334155]" />
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedEnduranceRace(race)}
+                            className="w-full text-left flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#1e293b]/80 px-3.5 py-2.5 hover:border-emerald-500/50 transition-colors cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${getFinishPositionBadgeClass(
+                                  race.position
+                                )}`}
+                              >
+                                {formatFinishPositionLabel(race.position)}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="truncate text-xs font-bold text-white">
+                                  {race.circuit}
+                                </div>
+                                <div className="text-[11px] font-mono text-slate-400">
+                                  {fmtDate(race.date)} {race.carLabel ? `• ${race.carLabel}` : ''}
+                                </div>
                               </div>
-                              <div className="text-[11px] font-mono text-slate-400">
-                                {fmtDate(race.date)} {race.carLabel ? `• ${race.carLabel}` : ''}
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="font-mono text-sm font-extrabold text-[#22c55e]">
+                                {raceDrivers.length} pil.
+                              </div>
+                              <div className="font-mono text-[10px] text-slate-400">
+                                {computedTotalLaps} voltas
                               </div>
                             </div>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <div className="font-mono text-sm font-extrabold text-[#22c55e]">
-                              {raceDrivers.length} pil.
-                            </div>
-                            <div className="font-mono text-[10px] text-slate-400">
-                              {computedTotalLaps} voltas
-                            </div>
-                          </div>
-                        </button>
+                          </button>
+                        </React.Fragment>
                       );
                     })
                 )
