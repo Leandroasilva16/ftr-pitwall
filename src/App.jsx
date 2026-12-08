@@ -746,7 +746,36 @@ const DRIVER_PORTRAIT_PRESETS = {
   },
 };
 
+const DRIVER_PHOTO_MAP = {
+  'Bruno Aguiar': '/drivers/bruno-aguiar.jpg',
+  'Erich Terezzino': '/drivers/erich-terezzino.jpg',
+  'Iuri Soares': '/drivers/iuri-soares.jpg',
+  'Leandro Agiani': '/drivers/leandro-agiani.jpg',
+  'Marcelo Da Silva': '/drivers/marcelo-da-silva.jpg',
+  'Mauricio Chara': '/drivers/mauricio-chara.jpg',
+  'Paulo Afonso': '/drivers/paulo-afonso.jpg',
+  'Rafael Barison': '/drivers/rafael-barison.jpg',
+  'Vitor Justen': '/drivers/vitor-justen.jpg',
+};
+
 function DriverAvatar90s({ driver, size = 48 }) {
+  if (DRIVER_PHOTO_MAP[driver]) {
+    return (
+      <div
+        className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md border-2 border-[#64748b] bg-[#0f172a] shadow-md"
+        style={{ width: size, height: size }}
+        title={`Piloto: ${driver}`}
+      >
+        <img
+          src={DRIVER_PHOTO_MAP[driver]}
+          alt={driver}
+          className="h-full w-full object-cover object-top"
+          loading="lazy"
+        />
+      </div>
+    );
+  }
+
   if (driver === 'ND') {
     return (
       <div
