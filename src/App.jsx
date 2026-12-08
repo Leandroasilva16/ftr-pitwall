@@ -758,6 +758,84 @@ const DRIVER_PHOTO_MAP = {
   'Vitor Justen': '/drivers/vitor-justen.jpg',
 };
 
+const DRIVER_STATE_MAP = {
+  'Leandro Agiani': { code: 'SP', name: 'São Paulo' },
+  'Bruno Aguiar': { code: 'SP', name: 'São Paulo' },
+  'Erich Terezzino': { code: 'SP', name: 'São Paulo' },
+  'Paulo Afonso': { code: 'SP', name: 'São Paulo' },
+  'Rafael Barison': { code: 'MS', name: 'Mato Grosso do Sul' },
+  'Iuri Soares': { code: 'RJ', name: 'Rio de Janeiro' },
+  'Vitor Justen': { code: 'RJ', name: 'Rio de Janeiro' },
+  'Marcelo Da Silva': { code: 'SC', name: 'Santa Catarina' },
+  'Mauricio Chara': { code: 'PR', name: 'Paraná' },
+};
+
+function BrazilStateFlagSvg({ stateCode, width = 34, height = 24 }) {
+  if (stateCode === 'SP') {
+    return (
+      <svg width={width} height={height} viewBox="0 0 36 24" className="rounded-[3px] border border-white/20 shadow-sm shrink-0">
+        {Array.from({ length: 13 }).map((_, i) => (
+          <rect
+            key={i}
+            x="0"
+            y={(i * 24) / 13}
+            width="36"
+            height={24 / 13 + 0.2}
+            fill={i % 2 === 0 ? '#111827' : '#f8fafc'}
+          />
+        ))}
+        <rect x="0" y="0" width="15" height="11.2" fill="#dc2626" />
+        <circle cx="7.5" cy="5.6" r="3.4" fill="#f8fafc" />
+        <circle cx="7.5" cy="5.6" r="2.1" fill="#16a34a" />
+      </svg>
+    );
+  }
+  if (stateCode === 'MS') {
+    return (
+      <svg width={width} height={height} viewBox="0 0 36 24" className="rounded-[3px] border border-white/20 shadow-sm shrink-0">
+        <rect width="36" height="24" fill="#16a34a" />
+        <polygon points="0,0 24,0 0,18" fill="#38bdf8" />
+        <polygon points="22,0 30,0 0,22 0,16" fill="#f8fafc" />
+        <polygon points="6,3.5 6.8,5.8 9.2,5.8 7.3,7.2 8,9.5 6,8.1 4,9.5 4.7,7.2 2.8,5.8 5.2,5.8" fill="#facc15" />
+      </svg>
+    );
+  }
+  if (stateCode === 'RJ') {
+    return (
+      <svg width={width} height={height} viewBox="0 0 36 24" className="rounded-[3px] border border-white/20 shadow-sm shrink-0">
+        <rect x="0" y="0" width="18" height="12" fill="#f8fafc" />
+        <rect x="18" y="0" width="18" height="12" fill="#60a5fa" />
+        <rect x="0" y="12" width="18" height="12" fill="#60a5fa" />
+        <rect x="18" y="12" width="18" height="12" fill="#f8fafc" />
+        <circle cx="18" cy="12" r="4" fill="#eab308" stroke="#1e293b" strokeWidth="0.6" />
+        <circle cx="18" cy="12" r="2.2" fill="#2563eb" />
+      </svg>
+    );
+  }
+  if (stateCode === 'SC') {
+    return (
+      <svg width={width} height={height} viewBox="0 0 36 24" className="rounded-[3px] border border-white/20 shadow-sm shrink-0">
+        <rect x="0" y="0" width="36" height="8" fill="#dc2626" />
+        <rect x="0" y="8" width="36" height="8" fill="#f8fafc" />
+        <rect x="0" y="16" width="36" height="8" fill="#dc2626" />
+        <polygon points="18,4.5 27,12 18,19.5 9,12" fill="#16a34a" />
+        <circle cx="18" cy="12" r="2.5" fill="#facc15" />
+      </svg>
+    );
+  }
+  if (stateCode === 'PR') {
+    return (
+      <svg width={width} height={height} viewBox="0 0 36 24" className="rounded-[3px] border border-white/20 shadow-sm shrink-0">
+        <rect width="36" height="24" fill="#16a34a" />
+        <polygon points="0,19 29,0 36,0 36,5 7,24 0,24" fill="#f8fafc" />
+        <circle cx="18" cy="12" r="5" fill="#1d4ed8" />
+        <path d="M13.5 11.5 Q18 10 22.5 12.5" stroke="#f8fafc" strokeWidth="1.2" fill="none" />
+      </svg>
+    );
+  }
+  return null;
+}
+
 function DriverAvatar90s({ driver, size = 48 }) {
   if (DRIVER_PHOTO_MAP[driver]) {
     const isSmall = size < 96;
@@ -10159,10 +10237,13 @@ export default function App() {
       {/* DRIVER RACE HISTORY DETAILS MODAL */}
       {selectedRankingDriver && (() => {
         const entries = raceHistory?.driverEntries?.[selectedRankingDriver] || [];
-        const totalStats = savedRaceRanking.find((d) => d.driver === selectedRankingDriver) || {
-          laps: 0,
-          stints: 0,
-        };
+        const rankIdx = savedRaceRanking.findIndex((d) => d.driver === selectedRankingDriver);
+        const rankPos = rankIdx >= 0 ? rankIdx + 1 : null;
+        const totalStats =
+          rankIdx >= 0
+            ? savedRaceRanking[rankIdx]
+            : { laps: 0, stints: 0 };
+        const stateInfo = DRIVER_STATE_MAP[selectedRankingDriver];
         const fmtDate = (iso) => {
           if (!iso || !iso.includes('-')) return iso || '—';
           const [y, m, d] = iso.split('-');
@@ -10175,7 +10256,7 @@ export default function App() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[80vh] w-full max-w-md flex-col rounded-2xl border border-[#334155] bg-[#0f172a] shadow-2xl overflow-hidden"
+              className="flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl border border-[#334155] bg-[#0f172a] shadow-2xl overflow-hidden"
             >
               <div className="flex items-center justify-between gap-2 border-b border-[#334155] bg-[#1e293b] px-4 py-3">
                 <div className="min-w-0">
@@ -10197,8 +10278,42 @@ export default function App() {
               </div>
 
               <div className="p-4 overflow-y-auto space-y-3">
-                <div className="flex justify-center">
-                  <DriverAvatar90s driver={selectedRankingDriver} size={176} />
+                <div className="flex items-center gap-4 rounded-xl border border-[#334155] bg-[#1e293b]/50 p-3">
+                  <DriverAvatar90s driver={selectedRankingDriver} size={140} />
+                  <div className="flex-1 min-w-0 space-y-2.5">
+                    {rankPos && (
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Posição no Ranking
+                        </div>
+                        <div className="mt-0.5 inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1">
+                          <Trophy className="h-4 w-4 text-[#eab308]" />
+                          <span className="font-mono text-lg font-extrabold text-[#eab308]">
+                            #{rankPos}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    <div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Origem
+                      </div>
+                      <div className="mt-1 flex items-center gap-2">
+                        <span className="text-xl leading-none" title="Brasil">
+                          🇧🇷
+                        </span>
+                        {stateInfo && (
+                          <BrazilStateFlagSvg stateCode={stateInfo.code} width={34} height={22} />
+                        )}
+                      </div>
+                      {stateInfo && (
+                        <div className="mt-1 text-xs font-semibold text-slate-200">
+                          {stateInfo.name} ({stateInfo.code})
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
                 {entries.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-[#334155] bg-[#1e293b]/50 p-5 text-center text-xs text-slate-400">
