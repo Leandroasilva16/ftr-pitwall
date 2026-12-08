@@ -3376,7 +3376,10 @@ export default function App() {
       const prevEntriesMap = prev?.driverEntries || {};
       const prevList = Array.isArray(prevEntriesMap[driver]) ? [...prevEntriesMap[driver]] : [];
       const existingIdx = prevList.findIndex(
-        (e) => e.date === raceDate && e.circuit === circuitName
+        (e) =>
+          e.date === raceDate &&
+          e.circuit === circuitName &&
+          (!e.carId || e.carId === activeCar.id)
       );
       if (existingIdx >= 0) {
         const updatedLaps = Math.max(0, (Number(prevList[existingIdx].laps) || 0) + lapsDelta);
@@ -3389,6 +3392,7 @@ export default function App() {
         } else {
           prevList[existingIdx] = {
             ...prevList[existingIdx],
+            carId: activeCar.id,
             laps: updatedLaps,
             stints: updatedStints,
             ...(finishPos ? { position: finishPos } : {}),
@@ -3398,6 +3402,7 @@ export default function App() {
         prevList.unshift({
           date: raceDate,
           circuit: circuitName,
+          carId: activeCar.id,
           laps: Math.max(0, lapsDelta),
           stints: Math.max(0, stintsDelta),
           ...(finishPos ? { position: finishPos } : {}),
@@ -3505,8 +3510,10 @@ export default function App() {
       Object.keys(nextEntriesMap).forEach((drv) => {
         if (!Array.isArray(nextEntriesMap[drv])) return;
         nextEntriesMap[drv] = nextEntriesMap[drv].map((ent) =>
-          ent.date === raceDate && ent.circuit === circuitName
-            ? { ...ent, position: cleanPos }
+          ent.date === raceDate &&
+          ent.circuit === circuitName &&
+          (!ent.carId || ent.carId === activeCar.id)
+            ? { ...ent, carId: activeCar.id, position: cleanPos }
             : ent
         );
       });
