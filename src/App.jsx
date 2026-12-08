@@ -760,16 +760,23 @@ const DRIVER_PHOTO_MAP = {
 
 function DriverAvatar90s({ driver, size = 48 }) {
   if (DRIVER_PHOTO_MAP[driver]) {
+    const isSmall = size < 96;
     return (
       <div
-        className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md border-2 border-[#64748b] bg-[#0f172a] shadow-md"
+        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-[#0f172a] shadow-md ${
+          isSmall
+            ? 'rounded-md border-2 border-[#64748b]'
+            : 'rounded-xl border-2 border-amber-500/45 shadow-xl'
+        }`}
         style={{ width: size, height: size }}
         title={`Piloto: ${driver}`}
       >
         <img
           src={DRIVER_PHOTO_MAP[driver]}
           alt={driver}
-          className="h-full w-full object-cover object-top"
+          className={`h-full w-full object-cover ${
+            isSmall ? 'scale-[1.75] origin-[50%_18%]' : 'object-top'
+          }`}
           loading="lazy"
         />
       </div>
@@ -10164,17 +10171,14 @@ export default function App() {
               className="flex max-h-[80vh] w-full max-w-md flex-col rounded-2xl border border-[#334155] bg-[#0f172a] shadow-2xl overflow-hidden"
             >
               <div className="flex items-center justify-between gap-2 border-b border-[#334155] bg-[#1e293b] px-4 py-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <DriverAvatar90s driver={selectedRankingDriver} size={32} />
-                  <div className="min-w-0">
-                    <h3 className="truncate text-sm font-bold text-white">
-                      {selectedRankingDriver}
-                    </h3>
-                    <p className="text-[11px] font-mono text-slate-400">
-                      Total: {totalStats.laps} voltas • {totalStats.stints}{' '}
-                      {totalStats.stints === 1 ? 'stint' : 'stints'}
-                    </p>
-                  </div>
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-bold text-white">
+                    {selectedRankingDriver}
+                  </h3>
+                  <p className="text-[11px] font-mono text-slate-400">
+                    Total: {totalStats.laps} voltas • {totalStats.stints}{' '}
+                    {totalStats.stints === 1 ? 'stint' : 'stints'}
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -10185,7 +10189,10 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="p-4 overflow-y-auto space-y-2">
+              <div className="p-4 overflow-y-auto space-y-3">
+                <div className="flex justify-center">
+                  <DriverAvatar90s driver={selectedRankingDriver} size={176} />
+                </div>
                 {entries.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-[#334155] bg-[#1e293b]/50 p-5 text-center text-xs text-slate-400">
                     Nenhum registro detalhado por pista e data ainda.
