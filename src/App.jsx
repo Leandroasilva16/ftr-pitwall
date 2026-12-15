@@ -30,6 +30,7 @@ import {
   Car,
   Calculator,
   Trophy,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 
@@ -86,7 +87,7 @@ const LMU_OFFICIAL_WC_EVENTS_2026 = [
   { id: 'bahrain', wcDate: '2026-11-10', track: '8 Hours of Bahrain', classes: 'Hypercar, LMGT3' },
   { id: 'monza', wcDate: '2026-11-17', track: '6 Hours of Monza', classes: 'Hypercar, LMGT3' },
   { id: 'silverstone-6h', wcDate: '2026-12-01', track: '6 Hours of Silverstone', classes: 'Hypercar, LMGT3' },
-  { id: 'tba-dec', wcDate: '2026-12-15', track: '6 Hours TBA', classes: 'Hypercar, WEC LMP2, LMGT3' },
+  { id: 'tba-dec', wcDate: '2026-12-15', track: '6 Hours of Watkins Glen', classes: 'Hypercar, WEC LMP2, LMGT3' },
 ];
 
 /**
@@ -1195,10 +1196,12 @@ const GLOBAL_PARAM_KEYS = new Set([
   'qualyDurationMin',
 ]);
 
+const STANDARD_CAR_NAMES = ['ROCKY', 'APOLLO', 'DRAGO', 'LANG'];
+
 const CAR_SLOT_PRESETS = {
   'car-1': {
     id: 'car-1',
-    defaultLabel: 'FTR #14',
+    defaultLabel: 'ROCKY',
     color: 'amber',
     dotClass: 'bg-[#eab308]',
     ringClass: 'border-amber-500/70 bg-amber-500/15 text-amber-200',
@@ -1209,7 +1212,7 @@ const CAR_SLOT_PRESETS = {
   },
   'car-2': {
     id: 'car-2',
-    defaultLabel: 'FTR #88',
+    defaultLabel: 'APOLLO',
     color: 'sky',
     dotClass: 'bg-sky-400',
     ringClass: 'border-sky-500/70 bg-sky-500/15 text-sky-200',
@@ -1220,7 +1223,7 @@ const CAR_SLOT_PRESETS = {
   },
   'car-3': {
     id: 'car-3',
-    defaultLabel: 'FTR #07',
+    defaultLabel: 'DRAGO',
     color: 'emerald',
     dotClass: 'bg-[#22c55e]',
     ringClass: 'border-emerald-500/70 bg-emerald-500/15 text-emerald-200',
@@ -1871,20 +1874,35 @@ function StartTireToggleButton({ corner, tireMeta, stintMode = 'race', onToggle 
   const tireId = stintMode === 'planning' ? '' : tireMeta?.tireId || '';
   const pct = tireMeta?.pct;
   const sourceLabel = tireMeta?.sourceLabel;
+  const compound = tireMeta?.compound || null;
   const isWet = mode === 'wet' || (mode === 'keep' && Boolean(tireMeta?.isWet));
 
-  let displayValue = 'SECO';
+  let displayValue = compound === 'soft' ? 'SOFT' : compound === 'hard' ? 'HARD' : 'SECO';
   if (mode === 'wet') {
-    displayValue = 'CHUVA';
+    displayValue = 'WET';
   } else if (stintMode === 'planning') {
     if (mode === 'keep') {
-      displayValue = pct !== null && pct !== undefined ? `MANT ${pct}%` : 'MANTER';
+      displayValue =
+        pct !== null && pct !== undefined
+          ? `MANT ${pct}%`
+          : compound === 'soft'
+            ? 'MANT SOFT'
+            : compound === 'hard'
+              ? 'MANT HARD'
+              : 'MANTER';
     } else if (mode === 'used') {
       displayValue = pct !== null && pct !== undefined ? `~${pct}%` : 'USADO';
     }
   } else {
     if (mode === 'keep') {
-      displayValue = pct === 'ND' || pct === null || pct === undefined ? 'MANTER' : `MANT ${pct}%`;
+      displayValue =
+        pct === 'ND' || pct === null || pct === undefined
+          ? compound === 'soft'
+            ? 'MANT SOFT'
+            : compound === 'hard'
+              ? 'MANT HARD'
+              : 'MANTER'
+          : `MANT ${pct}%`;
     } else if (mode === 'used') {
       displayValue = pct === 'ND' || pct === null || pct === undefined ? 'ND' : `${pct}%`;
     }
@@ -1894,7 +1912,11 @@ function StartTireToggleButton({ corner, tireMeta, stintMode = 'race', onToggle 
     mode === 'wet'
       ? 'bg-blue-500/20 text-sky-300 border-blue-400/50 hover:border-sky-300 hover:bg-blue-500/30'
       : mode === 'new'
-        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40 hover:border-emerald-400 hover:bg-emerald-500/25'
+        ? compound === 'soft'
+          ? 'bg-rose-500/20 text-rose-300 border-rose-500/45 hover:border-rose-400 hover:bg-rose-500/30'
+          : compound === 'hard'
+            ? 'bg-slate-200/15 text-white border-slate-300/45 hover:border-white hover:bg-slate-200/25'
+            : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40 hover:border-emerald-400 hover:bg-emerald-500/25'
         : mode === 'keep'
           ? isWet
             ? 'bg-blue-500/5 text-sky-300/75 border-blue-400/25 opacity-60 hover:opacity-90 hover:border-sky-300/60'
@@ -2893,6 +2915,7 @@ export default function App() {
   const [mobileParamsOpen, setMobileParamsOpen] = useState(true);
   const [mobileFuelOpen, setMobileFuelOpen] = useState(true);
   const [mobilePage, setMobilePage] = useState(1);
+  const [mobileNavSection, setMobileNavSection] = useState('tires');
   const prevMobilePageRef = useRef(1);
   const mobilePagerRef = useRef(null);
   const mobilePagerInitRef = useRef(false);
@@ -2910,6 +2933,7 @@ export default function App() {
   const [wearCalcLaps, setWearCalcLaps] = useState(10);
   const [wearCalcMode, setWearCalcMode] = useState('remaining');
   const [wearCalcValues, setWearCalcValues] = useState({ FL: 90, FR: 88, RL: 92, RR: 91 });
+  const [wearCalcDriver, setWearCalcDriver] = useState(() => DRIVERS[0]);
   const [headerTireView, setHeaderTireView] = useState('wear');
   const [calendarEventModal, setCalendarEventModal] = useState(null);
   const [signupDriverDraft, setSignupDriverDraft] = useState(() => DRIVERS[0]);
@@ -3779,14 +3803,23 @@ export default function App() {
         const endTireMeta = {};
         TIRE_CORNERS.forEach(({ key }) => {
           const rawStart = row.tiresStart?.[key];
+          const isHypercar = params.carClass === 'Hypercar';
           const mode =
             rawStart === 'wet'
               ? 'wet'
               : rawStart === 'keep'
                 ? 'keep'
-                : rawStart === 100 || rawStart === 'new'
+                : rawStart === 100 || rawStart === 'new' || rawStart === 'soft' || rawStart === 'hard'
                   ? 'new'
                   : 'used';
+          const explicitCompound =
+            rawStart === 'soft'
+              ? 'soft'
+              : rawStart === 'hard'
+                ? 'hard'
+                : isHypercar && (rawStart === 100 || rawStart === 'new')
+                  ? 'hard'
+                  : null;
           const isWet = mode === 'wet' || (mode === 'keep' && prevPlanIsWet[key]);
           prevPlanIsWet[key] = isWet;
 
@@ -3797,17 +3830,19 @@ export default function App() {
           let endPct = 100;
           let tireId = '';
           let tireNum = null;
+          let compound = explicitCompound;
 
           if (mode === 'wet') {
             startPct = 100;
             endPct = Math.max(0, Math.round(startPct - stintWear));
-            prevPlanMounted[key] = { currentPct: endPct, isWet: true, num: null, id: '' };
+            prevPlanMounted[key] = { currentPct: endPct, isWet: true, compound: null, num: null, id: '' };
           } else if (mode === 'new') {
             const num = globalTireNum++;
             startPct = 100;
             endPct = Math.max(0, Math.round(startPct - stintWear));
             const tireObj = {
               isWet: false,
+              compound,
               num,
               id: `#${num}`,
               currentPct: endPct,
@@ -3823,6 +3858,7 @@ export default function App() {
             const prevObj = prevPlanMounted[key];
             startPct = prevObj ? prevObj.currentPct : 100;
             endPct = Math.max(0, Math.round(startPct - stintWear));
+            compound = prevObj ? prevObj.compound || null : explicitCompound;
             if (prevObj) {
               prevObj.currentPct = endPct;
               prevObj.lastSource = row.label;
@@ -3883,6 +3919,7 @@ export default function App() {
           startTireMeta[key] = {
             mode,
             isWet,
+            compound,
             canKeep: true,
             tireNum,
             tireId,
@@ -3904,14 +3941,25 @@ export default function App() {
 
       TIRE_CORNERS.forEach(({ key }) => {
         const rawStart = row.tiresStart?.[key];
+        const isHypercar = params.carClass === 'Hypercar';
         const canKeep = Boolean(prevMounted[key]);
         const isWet = rawStart === 'wet';
         const isKeep = rawStart === 'keep' && canKeep;
-        const isNew = rawStart === 100 || rawStart === 'new';
+        const isNew =
+          rawStart === 100 || rawStart === 'new' || rawStart === 'soft' || rawStart === 'hard';
+        const newCompound =
+          rawStart === 'soft'
+            ? 'soft'
+            : rawStart === 'hard'
+              ? 'hard'
+              : isHypercar && isNew
+                ? 'hard'
+                : null;
 
         if (isWet) {
           prevMounted[key] = {
             isWet: true,
+            compound: null,
             num: null,
             id: '',
             currentPct: row.tiresEndEnabled
@@ -3923,6 +3971,7 @@ export default function App() {
           startTireMeta[key] = {
             mode: 'wet',
             isWet: true,
+            compound: null,
             canKeep,
             tireNum: null,
             tireId: '',
@@ -3934,6 +3983,7 @@ export default function App() {
           const num = globalTireNum++;
           const tire = {
             isWet: false,
+            compound: newCompound,
             num,
             id: `#${num}`,
             currentPct: row.tiresEndEnabled
@@ -3947,6 +3997,7 @@ export default function App() {
           startTireMeta[key] = {
             mode: 'new',
             isWet: false,
+            compound: newCompound,
             canKeep,
             tireNum: num,
             tireId: `#${num}`,
@@ -3967,6 +4018,7 @@ export default function App() {
           startTireMeta[key] = {
             mode: 'keep',
             isWet: Boolean(chosen.isWet),
+            compound: chosen.compound || null,
             canKeep,
             tireNum: chosen.num,
             tireId: chosen.id,
@@ -4307,7 +4359,16 @@ export default function App() {
         behavior: 'smooth',
       });
     }
+    if (pageIdx === 0 || pageIdx === 1 || pageIdx === 3 || pageIdx === 4) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
+
+  useEffect(() => {
+    if (mobilePage === 3 || mobilePage === 4) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [mobilePage]);
 
   const toggleMobilePage = (targetPage) => {
     if (mobilePage === targetPage) {
@@ -4811,9 +4872,7 @@ export default function App() {
       {nextEvent && (() => {
         const nextSignups = eventSignups[nextEvent.id] || [];
         const nextFlag =
-          nextEvent.id === 'tba-dec'
-            ? '🏁'
-            : LMU_CIRCUITS.find((c) => c.id === detectCircuitIdFromEvent(nextEvent))?.flag || '🏁';
+          LMU_CIRCUITS.find((c) => c.id === detectCircuitIdFromEvent(nextEvent))?.flag || '🏁';
         return (
           <button
             type="button"
@@ -4851,9 +4910,7 @@ export default function App() {
         {calendarEvents.map((ev) => {
           const signups = eventSignups[ev.id] || [];
           const evFlag =
-            ev.id === 'tba-dec'
-              ? '🏁'
-              : LMU_CIRCUITS.find((c) => c.id === detectCircuitIdFromEvent(ev))?.flag || '🏁';
+            LMU_CIRCUITS.find((c) => c.id === detectCircuitIdFromEvent(ev))?.flag || '🏁';
           return (
             <button
               type="button"
@@ -5568,12 +5625,12 @@ export default function App() {
           <div
             ref={mobilePagerRef}
             onScroll={handleMobilePagerScroll}
-            className={`lg:hidden flex flex-1 w-full overflow-x-auto snap-x snap-mandatory scroll-smooth ${isPinLocked ? 'pointer-events-none select-none opacity-0' : ''
+            className={`lg:hidden flex items-start flex-1 w-full overflow-x-auto snap-x snap-mandatory scroll-smooth pb-24 md:pb-0 ${isPinLocked ? 'pointer-events-none select-none opacity-0' : ''
               }`}
             style={{ scrollbarWidth: 'none' }}
           >
             {/* PAGE 1 (LEFT - SWIPE RIGHT FROM CENTER): PARAMS */}
-            <div className="w-full shrink-0 snap-start px-4 py-4 space-y-4">
+            <div className={`w-full shrink-0 snap-start px-4 py-4 space-y-4 ${mobilePage !== 0 ? 'max-h-[75dvh] overflow-hidden' : ''}`}>
               <div className="rounded-xl border border-[#334155] bg-[#1e293b] overflow-hidden">
                 <div className="flex items-center justify-between gap-2 border-b border-[#334155] bg-slate-800/80 px-4 py-3">
                   <div className="flex items-center gap-2">
@@ -5655,13 +5712,20 @@ export default function App() {
                         Identificação do Carro (Aba)
                       </label>
                       <div className="flex items-center gap-1.5">
-                        <input
-                          type="text"
+                        <select
                           value={activeCar.label}
                           onChange={(e) => handleUpdateCarLabel(activeCar.id, e.target.value)}
-                          placeholder="Ex: FTR #14 - Mustang GT3"
-                          className="flex-1 min-w-0 rounded-md border border-[#334155] bg-[#1e293b] px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:border-[#eab308] focus:outline-none"
-                        />
+                          className="flex-1 min-w-0 rounded-md border border-[#334155] bg-[#1e293b] px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:border-[#eab308] focus:outline-none cursor-pointer"
+                        >
+                          {!STANDARD_CAR_NAMES.includes(activeCar.label) && activeCar.label && (
+                            <option value={activeCar.label}>{activeCar.label}</option>
+                          )}
+                          {STANDARD_CAR_NAMES.map((carName) => (
+                            <option key={carName} value={carName}>
+                              {carName}
+                            </option>
+                          ))}
+                        </select>
                         {carOrder.length > 1 && (
                           <button
                             type="button"
@@ -6142,7 +6206,7 @@ export default function App() {
             </div>
 
             {/* PAGE 2 (CENTER - DEFAULT): STINTS */}
-            <div className="w-full shrink-0 snap-start px-4 py-4">
+            <div className={`w-full shrink-0 snap-start px-4 py-4 ${mobilePage !== 1 ? 'max-h-[75dvh] overflow-hidden' : ''}`}>
               <div className="rounded-xl border border-[#334155] bg-[#1e293b]">
                 <div className="flex flex-col gap-2 rounded-t-xl border-b border-[#334155] bg-slate-800/80 px-3 py-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -6247,13 +6311,9 @@ export default function App() {
                                       type="button"
                                       onClick={() => toggleStintCollapse(row.id)}
                                       title={isCollapsed ? 'Expandir stint' : 'Minimizar stint'}
-                                      className="inline-flex h-6 w-6 items-center justify-center rounded border border-[#334155] bg-[#0f172a] text-slate-400 hover:text-[#eab308]"
+                                      className="inline-flex items-center justify-center rounded-md transition-transform active:scale-95 cursor-pointer"
                                     >
-                                      {isCollapsed ? (
-                                        <ChevronDown className="h-3.5 w-3.5" />
-                                      ) : (
-                                        <ChevronUp className="h-3.5 w-3.5" />
-                                      )}
+                                      <DriverAvatar90s driver={row.driver} size={28} />
                                     </button>
                                   )}
                                   <span
@@ -6676,7 +6736,7 @@ export default function App() {
             </div>
 
             {/* PAGE 3 (SWIPE LEFT FROM CENTER): TIRE MANAGER, FUEL RATIO & CALENDAR */}
-            <div className="w-full shrink-0 snap-start px-4 py-4 space-y-4">
+            <div className={`w-full shrink-0 snap-start px-4 py-4 space-y-4 ${mobilePage !== 2 ? 'max-h-[75dvh] overflow-hidden' : ''}`}>
               {/* TIRE MANAGER */}
               <div className="rounded-xl border border-[#334155] bg-[#1e293b] p-4 transition-opacity">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -6758,7 +6818,7 @@ export default function App() {
             </div>
 
             {/* PAGE 4 (SWIPE LEFT 2x FROM CENTER): DRIVER RACE RANKING (HISTÓRICO MODO CORRIDA) */}
-            <div className="w-full shrink-0 snap-start px-4 py-4 space-y-4">
+            <div className={`w-full shrink-0 snap-start px-4 py-4 space-y-4 ${mobilePage !== 3 ? 'max-h-[75dvh] overflow-hidden' : ''}`}>
               <div className="rounded-xl border border-[#334155] bg-[#1e293b] p-4 space-y-3">
                 <div className="flex items-center gap-2 border-b border-[#334155] pb-3">
                   <Trophy className="h-4 w-4 text-[#eab308]" />
@@ -6825,7 +6885,7 @@ export default function App() {
             </div>
 
             {/* PAGE 5 (SWIPE LEFT 3x FROM CENTER): ENDURANCE HISTORY RANKING */}
-            <div className="w-full shrink-0 snap-start px-4 py-4 space-y-4">
+            <div className={`w-full shrink-0 snap-start px-4 py-4 space-y-4 ${mobilePage !== 4 ? 'max-h-[75dvh] overflow-hidden' : ''}`}>
               <div className="rounded-xl border border-[#334155] bg-[#1e293b] p-4 space-y-3">
                 <div className="flex items-center gap-2 border-b border-[#334155] pb-3">
                   <Flag className="h-4 w-4 text-[#22c55e]" />
@@ -7004,13 +7064,20 @@ export default function App() {
                         Identificação do Carro (Aba)
                       </label>
                       <div className="flex items-center gap-1.5">
-                        <input
-                          type="text"
+                        <select
                           value={activeCar.label}
                           onChange={(e) => handleUpdateCarLabel(activeCar.id, e.target.value)}
-                          placeholder="Ex: FTR #14 - Mustang GT3"
-                          className="flex-1 min-w-0 rounded-md border border-[#334155] bg-[#1e293b] px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:border-[#eab308] focus:outline-none"
-                        />
+                          className="flex-1 min-w-0 rounded-md border border-[#334155] bg-[#1e293b] px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:border-[#eab308] focus:outline-none cursor-pointer"
+                        >
+                          {!STANDARD_CAR_NAMES.includes(activeCar.label) && activeCar.label && (
+                            <option value={activeCar.label}>{activeCar.label}</option>
+                          )}
+                          {STANDARD_CAR_NAMES.map((carName) => (
+                            <option key={carName} value={carName}>
+                              {carName}
+                            </option>
+                          ))}
+                        </select>
                         {carOrder.length > 1 && (
                           <button
                             type="button"
@@ -7702,9 +7769,9 @@ export default function App() {
                                         type="button"
                                         onClick={() => toggleStintCollapse(row.id)}
                                         title="Expandir stint"
-                                        className="inline-flex h-5 w-5 items-center justify-center rounded border border-[#334155] bg-[#0f172a] text-slate-400 hover:border-[#eab308]/60 hover:text-[#eab308] cursor-pointer"
+                                        className="inline-flex items-center justify-center rounded-md transition-transform active:scale-95 cursor-pointer"
                                       >
-                                        <ChevronDown className="h-3.5 w-3.5" />
+                                        <DriverAvatar90s driver={row.driver} size={24} />
                                       </button>
                                       <span
                                         className={`inline-flex h-2 w-2 rounded-full ${row.type === 'fp'
@@ -7750,9 +7817,9 @@ export default function App() {
                                         type="button"
                                         onClick={() => toggleStintCollapse(row.id)}
                                         title="Minimizar stint"
-                                        className="inline-flex h-5 w-5 items-center justify-center rounded border border-[#334155] bg-[#0f172a] text-slate-400 hover:border-[#eab308]/60 hover:text-[#eab308] cursor-pointer"
+                                        className="inline-flex items-center justify-center rounded-md transition-transform active:scale-95 cursor-pointer"
                                       >
-                                        <ChevronUp className="h-3.5 w-3.5" />
+                                        <DriverAvatar90s driver={row.driver} size={24} />
                                       </button>
                                       <span
                                         className={`inline-flex h-2 w-2 rounded-full ${row.type === 'fp'
@@ -8280,13 +8347,9 @@ export default function App() {
                                       type="button"
                                       onClick={() => toggleStintCollapse(row.id)}
                                       title={isCollapsed ? 'Expandir stint' : 'Minimizar stint'}
-                                      className="inline-flex h-6 w-6 items-center justify-center rounded border border-[#334155] bg-[#0f172a] text-slate-400 hover:text-[#eab308]"
+                                      className="inline-flex items-center justify-center rounded-md transition-transform active:scale-95 cursor-pointer"
                                     >
-                                      {isCollapsed ? (
-                                        <ChevronDown className="h-3.5 w-3.5" />
-                                      ) : (
-                                        <ChevronUp className="h-3.5 w-3.5" />
-                                      )}
+                                      <DriverAvatar90s driver={row.driver} size={28} />
                                     </button>
                                   )}
                                   <span
@@ -9002,9 +9065,12 @@ export default function App() {
               }
             };
 
+            const isHypercar = params.carClass === 'Hypercar';
+
             const renderCornerControls = (cornerKey, alignRight) => {
               const meta = modalRow.startTireMeta?.[cornerKey];
               const mode = meta?.mode || 'new';
+              const compound = meta?.compound || null;
               const isKeep = mode === 'keep';
               const isWet = mode === 'wet' || (isKeep && Boolean(meta?.isWet));
               const canKeep = stintMode === 'planning' || Boolean(meta?.canKeep);
@@ -9013,19 +9079,45 @@ export default function App() {
                 mode === 'wet'
                   ? 'border-blue-400 bg-blue-500/25 text-sky-200 shadow-[0_0_12px_rgba(56,189,248,0.3)]'
                   : mode === 'new'
-                    ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300 shadow-[0_0_12px_rgba(34,197,94,0.25)]'
+                    ? compound === 'soft'
+                      ? 'border-rose-400 bg-rose-500/25 text-rose-200 shadow-[0_0_12px_rgba(244,63,94,0.28)]'
+                      : compound === 'hard'
+                        ? 'border-slate-300 bg-slate-200/20 text-white shadow-[0_0_12px_rgba(226,232,240,0.22)]'
+                        : 'border-emerald-400 bg-emerald-500/20 text-emerald-300 shadow-[0_0_12px_rgba(34,197,94,0.25)]'
                     : mode === 'keep'
                       ? isWet
                         ? 'border-blue-400/35 bg-blue-500/10 text-sky-300/80 opacity-65'
                         : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300/80 opacity-65'
                       : 'border-amber-400 bg-amber-500/20 text-amber-300 shadow-[0_0_12px_rgba(234,179,8,0.25)]';
 
-              const options = [
-                { id: 'new', val: 100, label: 'Seco', icon: 'sun' },
-                ...(canKeep ? [{ id: 'keep', val: 'keep', label: 'Manter', icon: isWet ? 'drop' : 'sun' }] : []),
-                { id: 'used', val: stintMode === 'planning' ? 'used' : 'ND', label: 'Usado', icon: 'sun' },
-                { id: 'wet', val: 'wet', label: 'Chuva', icon: 'drop' },
-              ];
+              const options = isHypercar
+                ? [
+                    { id: 'soft', val: 'soft', label: 'Soft', icon: 'sun' },
+                    { id: 'hard', val: 'hard', label: 'Hard', icon: 'sun' },
+                    ...(canKeep
+                      ? [{ id: 'keep', val: 'keep', label: 'Manter', icon: isWet ? 'drop' : 'sun' }]
+                      : []),
+                    {
+                      id: 'used',
+                      val: stintMode === 'planning' ? 'used' : 'ND',
+                      label: 'Usado',
+                      icon: 'sun',
+                    },
+                    { id: 'wet', val: 'wet', label: 'Wet', icon: 'drop' },
+                  ]
+                : [
+                    { id: 'new', val: 100, label: 'Seco', icon: 'sun' },
+                    ...(canKeep
+                      ? [{ id: 'keep', val: 'keep', label: 'Manter', icon: isWet ? 'drop' : 'sun' }]
+                      : []),
+                    {
+                      id: 'used',
+                      val: stintMode === 'planning' ? 'used' : 'ND',
+                      label: 'Usado',
+                      icon: 'sun',
+                    },
+                    { id: 'wet', val: 'wet', label: 'Chuva', icon: 'drop' },
+                  ];
 
               return (
                 <div className={`flex flex-col gap-1.5 ${alignRight ? 'items-end' : 'items-start'}`}>
@@ -9054,7 +9146,10 @@ export default function App() {
                   {/* 4 quick choice buttons */}
                   <div className="grid grid-cols-2 gap-1.5">
                     {options.map((opt) => {
-                      const active = mode === opt.id;
+                      const active =
+                        opt.id === 'soft' || opt.id === 'hard'
+                          ? mode === 'new' && compound === opt.id
+                          : mode === opt.id;
                       return (
                         <button
                           key={opt.id}
@@ -9063,11 +9158,15 @@ export default function App() {
                           className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 py-1.5 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer ${active
                             ? opt.id === 'wet'
                               ? 'border-blue-400 bg-blue-500/30 text-sky-200'
-                              : opt.id === 'new'
-                                ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200'
-                                : opt.id === 'keep'
-                                  ? 'border-slate-400 bg-slate-600/40 text-white'
-                                  : 'border-amber-400 bg-amber-500/25 text-amber-200'
+                              : opt.id === 'soft'
+                                ? 'border-rose-400 bg-rose-500/30 text-rose-200'
+                                : opt.id === 'hard'
+                                  ? 'border-slate-300 bg-slate-200/25 text-white'
+                                  : opt.id === 'new'
+                                    ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200'
+                                    : opt.id === 'keep'
+                                      ? 'border-slate-400 bg-slate-600/40 text-white'
+                                      : 'border-amber-400 bg-amber-500/25 text-amber-200'
                             : 'border-[#334155] bg-[#0f172a] text-slate-400 hover:text-slate-200'
                             }`}
                         >
@@ -9118,14 +9217,35 @@ export default function App() {
                   <div className="p-3 sm:p-4 space-y-4">
                     {/* Quick All-4 Presets */}
                     <div className="flex flex-wrap items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setAllCorners(100)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 cursor-pointer"
-                      >
-                        <Sun className="h-3.5 w-3.5 text-amber-300" />
-                        4x Seco
-                      </button>
+                      {isHypercar ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setAllCorners('soft')}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/45 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-300 hover:bg-rose-500/25 cursor-pointer"
+                          >
+                            <Sun className="h-3.5 w-3.5 text-rose-300" />
+                            4x Soft
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAllCorners('hard')}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-400/50 bg-slate-200/15 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-200/25 cursor-pointer"
+                          >
+                            <Sun className="h-3.5 w-3.5 text-slate-200" />
+                            4x Hard
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setAllCorners(100)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 cursor-pointer"
+                        >
+                          <Sun className="h-3.5 w-3.5 text-amber-300" />
+                          4x Seco
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setAllCorners(stintMode === 'planning' ? 'used' : 'ND')}
@@ -9150,7 +9270,7 @@ export default function App() {
                         className="inline-flex items-center gap-1.5 rounded-lg border border-blue-400/40 bg-blue-500/15 px-3 py-1.5 text-xs font-bold text-sky-300 hover:bg-blue-500/25 cursor-pointer"
                       >
                         <Droplets className="h-3.5 w-3.5 text-sky-300" />
-                        4x Chuva
+                        {isHypercar ? '4x Wet' : '4x Chuva'}
                       </button>
                     </div>
 
@@ -9642,24 +9762,68 @@ export default function App() {
           )}
 
           {/* TIRE WEAR RULE-OF-THREE CALCULATOR MODAL */}
-          {tireWearCalcOpen && (
+          {tireWearCalcOpen && (() => {
+            const sims = Array.isArray(activeCar?.wearSimulations) ? activeCar.wearSimulations : [];
+            const currentCalcRates = {};
+            const calcLaps = Math.max(1, Number(wearCalcLaps) || 1);
+            TIRE_CORNERS.forEach(({ key }) => {
+              const inputVal = Number(wearCalcValues[key] ?? 0);
+              const totalUsed =
+                wearCalcMode === 'remaining'
+                  ? Math.max(0, 100 - inputVal)
+                  : Math.max(0, inputVal);
+              currentCalcRates[key] = Math.round((totalUsed / calcLaps) * 100) / 100;
+            });
+
+            const avgRates = {};
+            TIRE_CORNERS.forEach(({ key }) => {
+              if (sims.length > 0) {
+                const sum = sims.reduce((acc, s) => acc + (Number(s.perLap?.[key]) || 0), 0);
+                avgRates[key] = Math.round((sum / sims.length) * 100) / 100;
+              } else {
+                avgRates[key] = currentCalcRates[key];
+              }
+            });
+
+            const addWearSimulation = () => {
+              const entry = {
+                id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                driver: wearCalcDriver || 'ND',
+                laps: calcLaps,
+                perLap: currentCalcRates,
+              };
+              updateActiveCar((car) => ({
+                ...car,
+                wearSimulations: [...(car.wearSimulations || []), entry],
+              }));
+              showToast('Simulação adicionada à média!', 'success');
+            };
+
+            const deleteWearSimulation = (simId) => {
+              updateActiveCar((car) => ({
+                ...car,
+                wearSimulations: (car.wearSimulations || []).filter((s) => s.id !== simId),
+              }));
+            };
+
+            return (
             <div
               className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
               onClick={() => setTireWearCalcOpen(false)}
             >
               <div
-                className="w-full max-w-md rounded-2xl border border-[#334155] bg-[#0f172a] shadow-2xl overflow-hidden"
+                className="flex max-h-[90vh] w-full max-w-md flex-col rounded-2xl border border-[#334155] bg-[#0f172a] shadow-2xl overflow-hidden"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex items-center justify-between border-b border-[#334155] bg-[#1e293b] px-4 py-3">
+                <div className="flex items-center justify-between border-b border-[#334155] bg-[#1e293b] px-4 py-3 shrink-0">
                   <div className="flex items-center gap-2">
                     <Calculator className="h-4 w-4 text-[#eab308]" />
                     <div>
                       <h3 className="text-sm font-bold text-white">
-                        Calculadora de Desgaste (Regra de 3)
+                        Calculadora de Desgaste (Média)
                       </h3>
                       <p className="text-[11px] text-slate-400">
-                        Informe quantas voltas você andou e a leitura dos pneus
+                        Registre várias simulações para calcular a média do carro
                       </p>
                     </div>
                   </div>
@@ -9672,44 +9836,60 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="p-4 space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
+                <div className="p-4 space-y-3.5 overflow-y-auto">
+                  <div className="grid grid-cols-3 gap-2">
                     <div>
                       <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-400">
-                        Voltas Percorridas
+                        Piloto
+                      </label>
+                      <select
+                        value={wearCalcDriver}
+                        onChange={(e) => setWearCalcDriver(e.target.value)}
+                        className="w-full rounded-lg border border-[#334155] bg-[#1e293b] px-2 py-2 text-xs font-bold text-white focus:border-[#eab308] focus:outline-none cursor-pointer"
+                      >
+                        {DRIVERS.filter((d) => d !== 'ND').map((drv) => (
+                          <option key={`wc-drv-${drv}`} value={drv}>
+                            {drv.split(' ')[0]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-400">
+                        Voltas
                       </label>
                       <FreeNumericInput
                         min={1}
                         allowDecimal={false}
                         value={wearCalcLaps}
                         onCommit={(val) => setWearCalcLaps(Math.max(1, val))}
-                        className="w-full rounded-lg border border-[#334155] bg-[#1e293b] px-3 py-2 text-sm font-mono font-bold text-white focus:border-[#eab308] focus:outline-none"
+                        className="w-full rounded-lg border border-[#334155] bg-[#1e293b] px-2.5 py-2 text-sm font-mono font-bold text-white focus:border-[#eab308] focus:outline-none"
                       />
                     </div>
                     <div>
                       <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-400">
-                        Tipo de Leitura
+                        Leitura
                       </label>
                       <div className="grid grid-cols-2 gap-1 rounded-lg border border-[#334155] bg-[#1e293b] p-1">
                         <button
                           type="button"
                           onClick={() => setWearCalcMode('remaining')}
-                          className={`rounded-md px-2 py-1.5 text-[10px] font-bold transition-colors cursor-pointer ${wearCalcMode === 'remaining'
+                          className={`rounded-md px-1.5 py-1.5 text-[10px] font-bold transition-colors cursor-pointer ${wearCalcMode === 'remaining'
                             ? 'bg-[#eab308] text-slate-950'
                             : 'text-slate-400 hover:text-white'
                             }`}
                         >
-                          Restante %
+                          Rest%
                         </button>
                         <button
                           type="button"
                           onClick={() => setWearCalcMode('used')}
-                          className={`rounded-md px-2 py-1.5 text-[10px] font-bold transition-colors cursor-pointer ${wearCalcMode === 'used'
+                          className={`rounded-md px-1.5 py-1.5 text-[10px] font-bold transition-colors cursor-pointer ${wearCalcMode === 'used'
                             ? 'bg-[#eab308] text-slate-950'
                             : 'text-slate-400 hover:text-white'
                             }`}
                         >
-                          Gasto %
+                          Gast%
                         </button>
                       </div>
                     </div>
@@ -9717,13 +9897,7 @@ export default function App() {
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {TIRE_CORNERS.map(({ key }) => {
-                      const inputVal = Number(wearCalcValues[key] ?? 0);
-                      const totalUsed =
-                        wearCalcMode === 'remaining'
-                          ? Math.max(0, 100 - inputVal)
-                          : Math.max(0, inputVal);
-                      const laps = Math.max(1, Number(wearCalcLaps) || 1);
-                      const perLap = Math.round((totalUsed / laps) * 100) / 100;
+                      const perLap = currentCalcRates[key];
                       const estEnd = Math.max(0, Math.round(100 - telemetry.maxStintLaps * perLap));
 
                       return (
@@ -9736,6 +9910,7 @@ export default function App() {
                           </label>
                           <FreeNumericInput
                             min={0}
+                            max={100}
                             allowDecimal={true}
                             value={wearCalcValues[key] ?? 0}
                             onCommit={(val) =>
@@ -9754,13 +9929,65 @@ export default function App() {
                     })}
                   </div>
 
-                  <p className="rounded-lg border border-[#334155]/80 bg-[#1e293b]/50 px-3 py-2 text-[11px] leading-relaxed text-slate-400">
-                    {wearCalcMode === 'remaining'
-                      ? 'Modo Restante %: informe quanto sobrou no pneu (ex.: 88% após 10 voltas = 12% gastos → 1,20%/volta).'
-                      : 'Modo Gasto %: informe quanto foi gasto no total (ex.: 12% em 10 voltas → 1,20%/volta).'}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={addWearSimulation}
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-2 text-xs font-bold text-sky-300 hover:bg-sky-500/25 transition-colors cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Registrar Simulação na Média
+                  </button>
 
-                  <div className="flex items-center justify-end gap-2">
+                  {sims.length > 0 && (
+                    <div className="rounded-xl border border-[#334155] bg-[#1e293b]/50 p-3 space-y-2">
+                      <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                        <span>Simulações Registradas ({sims.length})</span>
+                        <span className="text-emerald-400">Média Automática</span>
+                      </div>
+                      <div className="max-h-32 overflow-y-auto space-y-1.5 pr-0.5">
+                        {sims.map((sim, idx) => (
+                          <div
+                            key={sim.id}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-[#334155]/80 bg-[#0f172a]/80 px-2.5 py-1.5 text-[10px] font-mono"
+                          >
+                            <div className="min-w-0 truncate text-slate-200">
+                              <span className="font-bold text-amber-300">#{idx + 1}</span>{' '}
+                              <span className="font-sans font-semibold text-white">
+                                {String(sim.driver || 'ND').split(' ')[0]}
+                              </span>{' '}
+                              <span className="text-slate-400">({sim.laps}v)</span>:{' '}
+                              <span className="text-slate-300">
+                                {Number(sim.perLap?.FL || 0).toFixed(2)} /{' '}
+                                {Number(sim.perLap?.FR || 0).toFixed(2)} /{' '}
+                                {Number(sim.perLap?.RL || 0).toFixed(2)} /{' '}
+                                {Number(sim.perLap?.RR || 0).toFixed(2)}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => deleteWearSimulation(sim.id)}
+                              title="Excluir simulação"
+                              className="shrink-0 rounded p-1 text-slate-400 hover:bg-red-500/15 hover:text-red-300 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2 text-center font-mono">
+                        {TIRE_CORNERS.map(({ key }) => (
+                          <div key={`avg-${key}`}>
+                            <div className="text-[9px] text-slate-400">{key} Média</div>
+                            <div className="text-[11px] font-extrabold text-emerald-300">
+                              {avgRates[key].toFixed(2)}%
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-end gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => setTireWearCalcOpen(false)}
@@ -9771,29 +9998,25 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        const laps = Math.max(1, Number(wearCalcLaps) || 1);
-                        const nextRates = {};
-                        TIRE_CORNERS.forEach(({ key }) => {
-                          const inputVal = Number(wearCalcValues[key] ?? 0);
-                          const totalUsed =
-                            wearCalcMode === 'remaining'
-                              ? Math.max(0, 100 - inputVal)
-                              : Math.max(0, inputVal);
-                          nextRates[key] = Math.round((totalUsed / laps) * 100) / 100;
-                        });
-                        handleParamChange('tireWearPerLapPct', nextRates);
+                        handleParamChange('tireWearPerLapPct', avgRates);
                         setTireWearCalcOpen(false);
-                        showToast('Desgaste por volta calculado e aplicado!', 'success');
+                        showToast(
+                          sims.length > 0
+                            ? `Média de ${sims.length} simulação(ões) aplicada!`
+                            : 'Desgaste por volta calculado e aplicado!',
+                          'success'
+                        );
                       }}
                       className="rounded-lg bg-[#eab308] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-amber-400 transition-colors cursor-pointer"
                     >
-                      Aplicar nos Parâmetros
+                      {sims.length > 0 ? 'Aplicar Média' : 'Aplicar nos Parâmetros'}
                     </button>
                   </div>
                 </div>
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* CAR LINEUP DRIVER FILTER MODAL */}
           {carLineupModalOpen && (
@@ -9884,7 +10107,158 @@ export default function App() {
             </div>
           )}
 
-          {/* WHATSAPP EXPORT OPTIONS MODAL */}
+          {/* MOBILE FLOATING PILL NAVIGATION BAR (< 768px) */}
+      {!isPinLocked && (
+        <nav
+          aria-label="Navegação principal mobile"
+          style={{ bottom: 'calc(20px + env(safe-area-inset-bottom, 0px))' }}
+          className="md:hidden fixed left-1/2 -translate-x-1/2 z-50 flex w-[92%] max-w-[420px] items-center justify-between rounded-full border border-[#334155] bg-[#1e293b]/85 px-3 py-1.5 backdrop-blur-md shadow-[0_10px_30px_rgba(2,6,23,0.85)]"
+        >
+          {[
+            {
+              id: 'params',
+              label: 'Parâmetros de Corrida',
+              active: mobilePage === 0,
+              onClick: () => goToMobilePage(0),
+              renderIcon: (active) => (
+                <SlidersHorizontal
+                  className="h-5 w-5"
+                  strokeWidth={2}
+                />
+              ),
+            },
+            {
+              id: 'stints',
+              label: 'Stints',
+              active: mobilePage === 1,
+              onClick: () => goToMobilePage(1),
+              renderIcon: (active) => (
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M5 21V4" />
+                  <path
+                    d="M5 4h13l-1.5 4.5L18 13H5"
+                    fill={active ? 'currentColor' : 'none'}
+                    fillOpacity={active ? 0.25 : 0}
+                  />
+                  <rect x="6" y="5" width="3" height="2.5" fill="currentColor" stroke="none" />
+                  <rect x="12" y="5" width="3" height="2.5" fill="currentColor" stroke="none" />
+                  <rect x="9" y="7.5" width="3" height="2.5" fill="currentColor" stroke="none" />
+                  <rect x="6" y="10" width="3" height="2.5" fill="currentColor" stroke="none" />
+                  <rect x="12" y="10" width="3" height="2.5" fill="currentColor" stroke="none" />
+                </svg>
+              ),
+            },
+            {
+              id: 'tires',
+              label: 'Gerenciamento de Pneus',
+              active: mobilePage === 2 && mobileNavSection !== 'calendar',
+              badge: Math.max(0, remainingTiresCount),
+              onClick: () => {
+                setMobileNavSection('tires');
+                goToMobilePage(2);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              },
+              renderIcon: () => (
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <circle cx="12" cy="12" r="5" />
+                  <circle cx="12" cy="12" r="1.5" />
+                  <path d="M12 7v3.5M12 13.5V17M7 12h3.5M13.5 12H17" />
+                </svg>
+              ),
+            },
+            {
+              id: 'calendar',
+              label: 'Calendário',
+              active: mobilePage === 2 && mobileNavSection === 'calendar',
+              onClick: () => {
+                setMobileNavSection('calendar');
+                goToMobilePage(2);
+                setTimeout(() => {
+                  mobileCalendarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 320);
+              },
+              renderIcon: () => <Calendar className="h-5 w-5" strokeWidth={2} />,
+            },
+            {
+              id: 'ranking',
+              label: 'Ranking de Pilotos',
+              active: mobilePage === 3,
+              onClick: () => goToMobilePage(3),
+              renderIcon: () => (
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x="3" y="13" width="5" height="7" rx="0.8" />
+                  <rect x="9.5" y="7" width="5" height="13" rx="0.8" />
+                  <rect x="16" y="15" width="5" height="5" rx="0.8" />
+                  <path d="M12 10v3" strokeWidth={1.6} />
+                </svg>
+              ),
+            },
+            {
+              id: 'endurances',
+              label: 'Histórico de Endurances',
+              active: mobilePage === 4,
+              onClick: () => goToMobilePage(4),
+              renderIcon: () => <Trophy className="h-5 w-5" strokeWidth={2} />,
+            },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-label={item.label}
+              aria-current={item.active ? 'page' : undefined}
+              onClick={item.onClick}
+              className={`relative flex min-h-[44px] min-w-[44px] flex-col items-center justify-center rounded-full transition-all duration-200 active:scale-90 cursor-pointer ${
+                item.active
+                  ? 'text-[#eab308] drop-shadow-[0_0_10px_rgba(234,179,8,0.65)]'
+                  : 'text-[#94a3b8] hover:text-slate-200'
+              }`}
+            >
+              <span className="relative inline-flex items-center justify-center">
+                {item.renderIcon(item.active)}
+                {item.badge !== undefined && (
+                  <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#22c55e] px-1 font-mono text-[9px] font-extrabold tabular-nums text-slate-950 shadow">
+                    {item.badge}
+                  </span>
+                )}
+              </span>
+              <span
+                className={`mt-1 h-1 w-1 rounded-full transition-all duration-200 ${
+                  item.active
+                    ? 'bg-[#eab308] opacity-100 shadow-[0_0_6px_rgba(234,179,8,0.9)]'
+                    : 'opacity-0'
+                }`}
+              />
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {/* WHATSAPP EXPORT OPTIONS MODAL */}
           {whatsAppExportModalOpen && (
             <div
               className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
