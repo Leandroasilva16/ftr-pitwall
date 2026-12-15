@@ -7046,7 +7046,7 @@ export default function App() {
                       Ranking de Pilotos (Histórico)
                     </h2>
                     <p className="text-[10px] text-slate-400">
-                      Acumulado das corridas gravadas no Modo Corrida
+                      Acumulado de voltas e stints no Modo Corrida
                     </p>
                   </div>
                 </div>
@@ -10413,6 +10413,7 @@ export default function App() {
             {
               id: 'params',
               label: 'Parâmetros de Corrida',
+              shortLabel: 'Ajustes',
               active: mobilePage === 0,
               onClick: () => goToMobilePage(0),
               renderIcon: (active) => (
@@ -10425,6 +10426,7 @@ export default function App() {
             {
               id: 'stints',
               label: 'Stints',
+              shortLabel: 'Stints',
               active: mobilePage === 1,
               onClick: () => goToMobilePage(1),
               renderIcon: (active) => (
@@ -10454,6 +10456,7 @@ export default function App() {
             {
               id: 'tires',
               label: 'Gerenciamento de Pneus',
+              shortLabel: 'Pneus',
               active: mobilePage === 2 && mobileNavSection !== 'calendar',
               badge: Math.max(0, remainingTiresCount),
               onClick: () => {
@@ -10481,6 +10484,7 @@ export default function App() {
             {
               id: 'calendar',
               label: 'Calendário',
+              shortLabel: 'Agenda',
               active: mobilePage === 2 && mobileNavSection === 'calendar',
               onClick: () => {
                 setMobileNavSection('calendar');
@@ -10494,6 +10498,7 @@ export default function App() {
             {
               id: 'ranking',
               label: 'Ranking de Pilotos',
+              shortLabel: 'Ranking',
               active: mobilePage === 3,
               onClick: () => goToMobilePage(3),
               renderIcon: () => (
@@ -10516,6 +10521,7 @@ export default function App() {
             {
               id: 'endurances',
               label: 'Histórico de Endurances',
+              shortLabel: 'Histórico',
               active: mobilePage === 4,
               onClick: () => goToMobilePage(4),
               renderIcon: () => <Trophy className="h-5 w-5" strokeWidth={2} />,
@@ -10541,8 +10547,11 @@ export default function App() {
                   </span>
                 )}
               </span>
+              <span className="mt-1 text-[9px] font-bold leading-none tracking-tight">
+                {item.shortLabel}
+              </span>
               <span
-                className={`mt-1 h-1 w-1 rounded-full transition-all duration-200 ${
+                className={`mt-0.5 h-1 w-1 rounded-full transition-all duration-200 ${
                   item.active
                     ? 'bg-[#eab308] opacity-100 shadow-[0_0_6px_rgba(234,179,8,0.9)]'
                     : 'opacity-0'
