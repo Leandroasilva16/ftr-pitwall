@@ -3036,28 +3036,6 @@ export default function App() {
   const [showRaceRankingModal, setShowRaceRankingModal] = useState(false);
   const [desktopRankingTab, setDesktopRankingTab] = useState('drivers');
 
-  useEffect(() => {
-    if (
-      !selectedRankingDriver ||
-      showAddTrophyForm ||
-      showAddSocialForm ||
-      showEditProfileForm ||
-      trophyPhotoPreview
-    ) {
-      return;
-    }
-    const timer = setInterval(() => {
-      setDriverModalTab((prev) => (prev === 'history' ? 'trophies' : 'history'));
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [
-    selectedRankingDriver,
-    showAddTrophyForm,
-    showAddSocialForm,
-    showEditProfileForm,
-    trophyPhotoPreview,
-  ]);
-
   const activeCar = useMemo(
     () => cars[activeCarId] || cars[carOrder[0]] || createDefaultCarState('car-1', true),
     [cars, activeCarId, carOrder]
