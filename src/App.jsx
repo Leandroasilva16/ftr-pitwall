@@ -1543,7 +1543,7 @@ function getDriverAge(birthDateStr) {
 /**
  * Compresses an uploaded trophy image into a lightweight JPEG data URL.
  */
-function compressTrophyPhoto(file, maxSize = 480, quality = 0.75) {
+function compressTrophyPhoto(file, maxSize = 360, quality = 0.65) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -1568,7 +1568,14 @@ function compressTrophyPhoto(file, maxSize = 480, quality = 0.75) {
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
+        let dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (dataUrl.length > 36000) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.5);
+        }
+        if (dataUrl.length > 42000) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.38);
+        }
+        resolve(dataUrl);
       };
       img.onerror = reject;
       img.src = reader.result;
@@ -3164,7 +3171,8 @@ export default function App() {
 
   const [roomPin, setRoomPin] = useState(() => {
     try {
-      return localStorage.getItem(ROOM_PIN_STORAGE_KEY) || '';
+      const raw = localStorage.getItem(ROOM_PIN_STORAGE_KEY) || '';
+      return raw.trim().toUpperCase().replace(/^PIN[\s:=-]*/i, '').replace(/\s+/g, '');
     } catch {
       return '';
     }
@@ -3407,7 +3415,7 @@ export default function App() {
     if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
     syncTimeoutRef.current = setTimeout(async () => {
       try {
-        await supabase.from('race_strategies').upsert(
+        const { error: upsertErr } = await supabase.from('race_strategies').upsert(
           {
             room_pin: activePin,
             strategy_data: buildMultiCarPayload(),
@@ -3416,6 +3424,9 @@ export default function App() {
           },
           { onConflict: 'room_pin' }
         );
+        if (upsertErr) {
+          showToast('Falha ao salvar na sala ao vivo. Verifique a conexão.', 'error');
+        }
       } catch {
         // Keep local state intact on transient network failure
       }
@@ -4730,7 +4741,11 @@ export default function App() {
 
   const handleConnectLiveRoom = (e) => {
     e.preventDefault();
-    const cleaned = pinDraft.trim().toUpperCase();
+    const cleaned = pinDraft
+      .trim()
+      .toUpperCase()
+      .replace(/^PIN[\s:=-]*/i, '')
+      .replace(/\s+/g, '');
     if (!cleaned) return;
     setRoomPin(cleaned);
     setPinDraft(cleaned);
