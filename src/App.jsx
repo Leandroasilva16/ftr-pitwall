@@ -2977,6 +2977,19 @@ function FreeFormattedTextInput({
   );
 }
 
+/**
+ * Triggers subtle mobile haptic vibration when supported (Android / PWA browsers).
+ */
+function triggerHaptic(pattern = 14) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // ignore unsupported environments
+  }
+}
+
 export default function App() {
   const initialStateRef = useRef(null);
   if (!initialStateRef.current) {
@@ -3190,10 +3203,35 @@ export default function App() {
   const toastTimeoutRef = useRef(null);
 
   const showToast = (message, type = 'success') => {
+    triggerHaptic(type === 'error' ? [20, 30, 20] : [12, 24, 14]);
     setToast({ message, type });
     if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
     toastTimeoutRef.current = setTimeout(() => setToast(null), 3000);
   };
+
+  // Global mobile haptic feedback on button taps and form/input changes
+  useEffect(() => {
+    const handleGlobalClick = (e) => {
+      const target = e.target?.closest?.(
+        'button, a, [role="button"], input[type="checkbox"], input[type="radio"]'
+      );
+      if (!target || target.disabled) return;
+      triggerHaptic(14);
+    };
+    const handleGlobalChange = (e) => {
+      const target = e.target;
+      if (!target) return;
+      if (target.matches?.('select, input, textarea')) {
+        triggerHaptic(18);
+      }
+    };
+    document.addEventListener('click', handleGlobalClick, { capture: true, passive: true });
+    document.addEventListener('change', handleGlobalChange, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener('click', handleGlobalClick, { capture: true });
+      document.removeEventListener('change', handleGlobalChange, { capture: true });
+    };
+  }, []);
 
   useEffect(() => {
     if (stintMode !== 'planning') {
