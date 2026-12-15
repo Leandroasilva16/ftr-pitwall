@@ -33,6 +33,7 @@ import {
   SlidersHorizontal,
   Award,
   Camera,
+  Pencil,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 
@@ -1406,6 +1407,140 @@ function normalizeMultiCarPayload(raw) {
 }
 
 /**
+ * Normalizes a social network handle or URL into an external https:// URL.
+ */
+function normalizeSocialUrl(network, raw) {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^(www\.)?(instagram\.com|instagr\.am|youtube\.com|youtu\.be|facebook\.com|fb\.com)/i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  const handle = trimmed.replace(/^@/, '');
+  if (network === 'instagram') return `https://instagram.com/${handle}`;
+  if (network === 'youtube') return `https://youtube.com/@${handle}`;
+  if (network === 'facebook') return `https://facebook.com/${handle}`;
+  return `https://${trimmed}`;
+}
+
+function SocialBrandIcon({ network, className = 'h-4 w-4' }) {
+  if (network === 'instagram') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="ig-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#f58529" />
+            <stop offset="50%" stopColor="#dd2a7b" />
+            <stop offset="100%" stopColor="#8134af" />
+          </linearGradient>
+        </defs>
+        <rect x="2" y="2" width="20" height="20" rx="5.5" fill="url(#ig-grad)" />
+        <circle cx="12" cy="12" r="4.2" stroke="#fff" strokeWidth="1.9" />
+        <circle cx="17.2" cy="6.8" r="1.15" fill="#fff" />
+      </svg>
+    );
+  }
+  if (network === 'youtube') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+        <rect x="1.5" y="4.5" width="21" height="15" rx="4" fill="#FF0000" />
+        <path d="M10 9.2L15.5 12L10 14.8V9.2Z" fill="#FFFFFF" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+      <rect x="2" y="2" width="20" height="20" rx="5" fill="#1877F2" />
+      <path
+        d="M15.4 12.8l.4-2.6h-2.5V8.5c0-.7.35-1.4 1.45-1.4h1.13V4.9s-1.02-.17-2-.17c-2.04 0-3.38 1.24-3.38 3.48v1.99H8.2v2.6h2.3V19h2.8v-6.2h2.1z"
+        fill="#FFFFFF"
+      />
+    </svg>
+  );
+}
+
+function DriverBioBadges({ driver, raceHistory }) {
+  const socials = raceHistory?.driverSocials?.[driver] || [];
+  const trophies = raceHistory?.driverTrophies?.[driver] || [];
+  const uniqueNetworks = Array.from(new Set(socials.map((s) => s.network)));
+  const hasTrophies = trophies.length > 0;
+  if (uniqueNetworks.length === 0 && !hasTrophies) return null;
+  return (
+    <span className="inline-flex items-center gap-1.5 ml-2 align-middle">
+      {uniqueNetworks.map((net) => (
+        <SocialBrandIcon key={net} network={net} className="h-3.5 w-3.5 opacity-90" />
+      ))}
+      {hasTrophies && (
+        <span
+          className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-[#eab308]"
+          aria-label={`Possui ${trophies.length} troféu(s) na bio`}
+        >
+          <Trophy className="h-3.5 w-3.5" />
+          <span>{trophies.length}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Returns upcoming birthday info if driver's birthday is within the next 15 days (inclusive).
+ */
+function getUpcomingBirthdayInfo(birthDateStr) {
+  if (!birthDateStr || typeof birthDateStr !== 'string' || !birthDateStr.includes('-')) return null;
+  const parts = birthDateStr.split('-');
+  if (parts.length !== 3) return null;
+  const month = parseInt(parts[1], 10);
+  const day = parseInt(parts[2], 10);
+  if (!month || !day || month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let nextBday = new Date(now.getFullYear(), month - 1, day);
+  if (nextBday < today) {
+    nextBday = new Date(now.getFullYear() + 1, month - 1, day);
+  }
+  const diffDays = Math.round((nextBday.getTime() - today.getTime()) / 86400000);
+  if (diffDays < 0 || diffDays > 15) return null;
+  return {
+    diffDays,
+    isToday: diffDays === 0,
+    dayMonth: `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`,
+  };
+}
+
+/**
+ * Builds a Steam Community profile URL from a SteamID64, custom vanity ID, or full URL.
+ */
+function getSteamProfileUrl(steamId) {
+  const trimmed = (steamId || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^\d{15,20}$/.test(trimmed)) return `https://steamcommunity.com/profiles/${trimmed}`;
+  return `https://steamcommunity.com/id/${encodeURIComponent(trimmed)}`;
+}
+
+/**
+ * Calculates driver's current age in years from YYYY-MM-DD birth date.
+ */
+function getDriverAge(birthDateStr) {
+  if (!birthDateStr || typeof birthDateStr !== 'string' || !birthDateStr.includes('-')) return null;
+  const parts = birthDateStr.split('-');
+  if (parts.length !== 3) return null;
+  const year = parseInt(parts[0], 10);
+  const month = parseInt(parts[1], 10);
+  const day = parseInt(parts[2], 10);
+  if (!year || !month || !day || year < 1900) return null;
+  const today = new Date();
+  let age = today.getFullYear() - year;
+  const mDiff = today.getMonth() + 1 - month;
+  if (mDiff < 0 || (mDiff === 0 && today.getDate() < day)) {
+    age -= 1;
+  }
+  return age >= 0 ? age : null;
+}
+
+/**
  * Compresses an uploaded trophy image into a lightweight JPEG data URL.
  */
 function compressTrophyPhoto(file, maxSize = 480, quality = 0.75) {
@@ -2142,25 +2277,25 @@ function StintModeToggleSwitch({ mode, onToggle, compact = false }) {
       type="button"
       onClick={onToggle}
       title="Clique para alternar entre Modo Planejamento e Modo Corrida"
-      className={`relative inline-grid grid-cols-2 items-center rounded-full border border-[#334155] bg-[#0f172a] p-0.5 shadow-inner cursor-pointer select-none ${compact ? 'text-[9px]' : 'text-[10px]'
+      className={`relative inline-grid grid-cols-2 items-center rounded-full border border-amber-400/80 bg-amber-950/80 p-0.5 shadow-[0_0_16px_rgba(245,158,11,0.35)] cursor-pointer select-none ${compact ? 'text-[9px]' : 'text-[10px]'
         }`}
     >
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] rounded-full border transition-all duration-200 ${isRace
-          ? 'left-[calc(50%+1px)] border-emerald-400/60 bg-emerald-500/20 shadow-[0_0_10px_rgba(34,197,94,0.25)]'
-          : 'left-0.5 border-indigo-400/60 bg-indigo-500/25 shadow-[0_0_10px_rgba(99,102,241,0.25)]'
+        className={`pointer-events-none absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] rounded-full border border-yellow-200 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 shadow-[0_0_14px_rgba(250,204,21,0.75)] transition-all duration-200 ${isRace
+          ? 'left-[calc(50%+1px)]'
+          : 'left-0.5'
           }`}
       />
       <span
-        className={`relative z-10 text-center font-bold uppercase tracking-wider transition-colors ${compact ? 'px-2 py-0.5' : 'px-2.5 py-1'
-          } ${!isRace ? 'text-indigo-200' : 'text-slate-400'}`}
+        className={`relative z-10 text-center font-extrabold uppercase tracking-wider transition-colors ${compact ? 'px-2 py-0.5' : 'px-2.5 py-1'
+          } ${!isRace ? 'text-slate-950' : 'text-amber-200/80'}`}
       >
         Plano
       </span>
       <span
-        className={`relative z-10 text-center font-bold uppercase tracking-wider transition-colors ${compact ? 'px-2 py-0.5' : 'px-2.5 py-1'
-          } ${isRace ? 'text-emerald-200' : 'text-slate-400'}`}
+        className={`relative z-10 text-center font-extrabold uppercase tracking-wider transition-colors ${compact ? 'px-2 py-0.5' : 'px-2.5 py-1'
+          } ${isRace ? 'text-slate-950' : 'text-amber-200/80'}`}
       >
         Corrida
       </span>
@@ -2861,6 +2996,19 @@ export default function App() {
   const [selectedRankingDriver, setSelectedRankingDriver] = useState(null);
   const [driverModalTab, setDriverModalTab] = useState('history');
   const [showAddTrophyForm, setShowAddTrophyForm] = useState(false);
+  const [editingTrophyId, setEditingTrophyId] = useState(null);
+  const [showAddSocialForm, setShowAddSocialForm] = useState(false);
+  const [socialDraft, setSocialDraft] = useState({
+    network: 'instagram',
+    url: '',
+    label: '',
+  });
+  const [showEditProfileForm, setShowEditProfileForm] = useState(false);
+  const [profileDraft, setProfileDraft] = useState({
+    birthDate: '',
+    steamId: '',
+    email: '',
+  });
   const [trophyDraft, setTrophyDraft] = useState({
     eventName: '',
     position: '',
@@ -2874,6 +3022,28 @@ export default function App() {
   const [tiresEndModalTarget, setTiresEndModalTarget] = useState(null);
   const [showRaceRankingModal, setShowRaceRankingModal] = useState(false);
   const [desktopRankingTab, setDesktopRankingTab] = useState('drivers');
+
+  useEffect(() => {
+    if (
+      !selectedRankingDriver ||
+      showAddTrophyForm ||
+      showAddSocialForm ||
+      showEditProfileForm ||
+      trophyPhotoPreview
+    ) {
+      return;
+    }
+    const timer = setInterval(() => {
+      setDriverModalTab((prev) => (prev === 'history' ? 'trophies' : 'history'));
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [
+    selectedRankingDriver,
+    showAddTrophyForm,
+    showAddSocialForm,
+    showEditProfileForm,
+    trophyPhotoPreview,
+  ]);
 
   const activeCar = useMemo(
     () => cars[activeCarId] || cars[carOrder[0]] || createDefaultCarState('car-1', true),
@@ -6850,12 +7020,20 @@ export default function App() {
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {savedRaceRanking.map((item, idx) => (
+                    {savedRaceRanking.map((item, idx) => {
+                      const bdayInfo = getUpcomingBirthdayInfo(
+                        raceHistory?.driverProfiles?.[item.driver]?.birthDate
+                      );
+                      return (
                       <button
                         type="button"
                         key={`mob-rank-hist-${item.driver}`}
                         onClick={() => setSelectedRankingDriver(item.driver)}
-                        className="w-full text-left flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#0f172a]/90 px-3 py-2.5 hover:border-amber-500/50 transition-colors cursor-pointer"
+                        className={`w-full text-left flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 transition-colors cursor-pointer ${
+                          bdayInfo
+                            ? 'border-pink-500/60 bg-gradient-to-r from-pink-500/15 via-amber-500/10 to-[#0f172a] hover:border-pink-400'
+                            : 'border-[#334155] bg-[#0f172a]/90 hover:border-amber-500/50'
+                        }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span
@@ -6873,11 +7051,25 @@ export default function App() {
                           </span>
                           <DriverAvatar90s driver={item.driver} size={34} />
                           <div className="min-w-0">
-                            <div className="truncate text-xs font-bold text-white">
-                              {item.driver}
+                            <div className="flex items-center flex-wrap gap-1.5">
+                              <span className="truncate text-xs font-bold text-white">
+                                {item.driver}
+                              </span>
+                              {bdayInfo && (
+                                <span className="inline-flex items-center rounded-full border border-pink-400/50 bg-pink-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-pink-200">
+                                  {bdayInfo.isToday
+                                    ? '🎂 Hoje!'
+                                    : bdayInfo.diffDays === 1
+                                      ? '🎂 Amanhã!'
+                                      : `🎂 ${bdayInfo.diffDays}d (${bdayInfo.dayMonth})`}
+                                </span>
+                              )}
                             </div>
-                            <div className="text-[11px] font-mono text-slate-400">
-                              {item.stints} {item.stints === 1 ? 'stint' : 'stints'}
+                            <div className="flex items-center flex-wrap text-[11px] font-mono text-slate-400">
+                              <span>
+                                {item.stints} {item.stints === 1 ? 'stint' : 'stints'}
+                              </span>
+                              <DriverBioBadges driver={item.driver} raceHistory={raceHistory} />
                             </div>
                           </div>
                         </div>
@@ -6890,7 +7082,8 @@ export default function App() {
                           </div>
                         </div>
                       </button>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -10527,12 +10720,20 @@ export default function App() {
                   Nenhuma corrida gravada ainda. No <strong>Modo Corrida</strong>, clique em <strong>Finalizar Corrida (Gravar)</strong> abaixo dos stints.
                 </div>
               ) : (
-                savedRaceRanking.map((item, idx) => (
+                savedRaceRanking.map((item, idx) => {
+                  const bdayInfo = getUpcomingBirthdayInfo(
+                    raceHistory?.driverProfiles?.[item.driver]?.birthDate
+                  );
+                  return (
                   <button
                     type="button"
                     key={`desk-rank-hist-${item.driver}`}
                     onClick={() => setSelectedRankingDriver(item.driver)}
-                    className="w-full text-left flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#1e293b]/80 px-3.5 py-2.5 hover:border-amber-500/50 transition-colors cursor-pointer"
+                    className={`w-full text-left flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-colors cursor-pointer ${
+                      bdayInfo
+                        ? 'border-pink-500/60 bg-gradient-to-r from-pink-500/15 via-amber-500/10 to-[#1e293b]/90 hover:border-pink-400'
+                        : 'border-[#334155] bg-[#1e293b]/80 hover:border-amber-500/50'
+                    }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
@@ -10550,9 +10751,23 @@ export default function App() {
                       </span>
                       <DriverAvatar90s driver={item.driver} size={36} />
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-bold text-white">{item.driver}</div>
-                        <div className="text-[11px] font-mono text-slate-400">
-                          {item.stints} {item.stints === 1 ? 'stint' : 'stints'}
+                        <div className="flex items-center flex-wrap gap-1.5">
+                          <span className="truncate text-xs font-bold text-white">{item.driver}</span>
+                          {bdayInfo && (
+                            <span className="inline-flex items-center rounded-full border border-pink-400/50 bg-pink-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-pink-200">
+                              {bdayInfo.isToday
+                                ? '🎂 Hoje!'
+                                : bdayInfo.diffDays === 1
+                                  ? '🎂 Amanhã!'
+                                  : `🎂 ${bdayInfo.diffDays}d (${bdayInfo.dayMonth})`}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center flex-wrap text-[11px] font-mono text-slate-400">
+                          <span>
+                            {item.stints} {item.stints === 1 ? 'stint' : 'stints'}
+                          </span>
+                          <DriverBioBadges driver={item.driver} raceHistory={raceHistory} />
                         </div>
                       </div>
                     </div>
@@ -10565,7 +10780,8 @@ export default function App() {
                       </div>
                     </div>
                   </button>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
@@ -10664,7 +10880,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setTiresEndModalTarget(null)}
-                className="w-full rounded-xl bg-[#22c55e] py-2.5 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-emerald-400 transition-colors cursor-pointer"
+                className="w-full rounded-xl bg-[#eab308] py-2 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-amber-400 transition-colors cursor-pointer"
               >
                 Concluído
               </button>
@@ -10692,8 +10908,8 @@ export default function App() {
         const handleSaveTrophy = (e) => {
           e.preventDefault();
           if (!trophyDraft.eventName.trim()) return;
-          const newEntry = {
-            id: `trophy-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          const payload = {
+            id: editingTrophyId || `trophy-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             eventName: trophyDraft.eventName.trim(),
             position: trophyDraft.position.trim() || 'Participação',
             date: trophyDraft.date.trim(),
@@ -10704,11 +10920,14 @@ export default function App() {
           setRaceHistory((prev) => {
             const currentMap = prev?.driverTrophies || {};
             const currentList = currentMap[selectedRankingDriver] || [];
+            const nextList = editingTrophyId
+              ? currentList.map((item) => (item.id === editingTrophyId ? payload : item))
+              : [payload, ...currentList];
             return {
               ...prev,
               driverTrophies: {
                 ...currentMap,
-                [selectedRankingDriver]: [newEntry, ...currentList],
+                [selectedRankingDriver]: nextList,
               },
             };
           });
@@ -10720,9 +10939,26 @@ export default function App() {
             simulator: 'LMU',
             photoDataUrl: '',
           });
+          setEditingTrophyId(null);
           setShowAddTrophyForm(false);
         };
+        const handleEditTrophy = (trophy) => {
+          setEditingTrophyId(trophy.id);
+          setTrophyDraft({
+            eventName: trophy.eventName || '',
+            position: trophy.position || '',
+            date: trophy.date || '',
+            category: trophy.category || '',
+            simulator: trophy.simulator || 'LMU',
+            photoDataUrl: trophy.photoDataUrl || '',
+          });
+          setShowAddTrophyForm(true);
+        };
         const handleDeleteTrophy = (trophyId) => {
+          if (editingTrophyId === trophyId) {
+            setEditingTrophyId(null);
+            setShowAddTrophyForm(false);
+          }
           setRaceHistory((prev) => {
             const currentMap = prev?.driverTrophies || {};
             const currentList = currentMap[selectedRankingDriver] || [];
@@ -10746,10 +10982,88 @@ export default function App() {
           }
           e.target.value = '';
         };
+        const closeTrophyForm = () => {
+          setEditingTrophyId(null);
+          setShowAddTrophyForm(false);
+          setTrophyDraft({
+            eventName: '',
+            position: '',
+            date: '',
+            category: '',
+            simulator: 'LMU',
+            photoDataUrl: '',
+          });
+        };
         const closeDriverModal = () => {
           setSelectedRankingDriver(null);
-          setShowAddTrophyForm(false);
+          closeTrophyForm();
+          setShowAddSocialForm(false);
+          setSocialDraft({ network: 'instagram', url: '', label: '' });
+          setShowEditProfileForm(false);
           setDriverModalTab('history');
+        };
+        const driverProfile = raceHistory?.driverProfiles?.[selectedRankingDriver] || {};
+        const driverBdayInfo = getUpcomingBirthdayInfo(driverProfile.birthDate);
+        const openEditProfileForm = () => {
+          setProfileDraft({
+            birthDate: driverProfile.birthDate || '',
+            steamId: driverProfile.steamId || '',
+            email: driverProfile.email || '',
+          });
+          setShowEditProfileForm(true);
+        };
+        const handleSaveProfile = (e) => {
+          e.preventDefault();
+          setRaceHistory((prev) => ({
+            ...prev,
+            driverProfiles: {
+              ...(prev?.driverProfiles || {}),
+              [selectedRankingDriver]: {
+                birthDate: profileDraft.birthDate.trim(),
+                steamId: profileDraft.steamId.trim(),
+                email: profileDraft.email.trim(),
+              },
+            },
+          }));
+          setShowEditProfileForm(false);
+        };
+        const socials = raceHistory?.driverSocials?.[selectedRankingDriver] || [];
+        const handleSaveSocial = (e) => {
+          e.preventDefault();
+          const normalizedUrl = normalizeSocialUrl(socialDraft.network, socialDraft.url);
+          if (!normalizedUrl) return;
+          const newSocial = {
+            id: `soc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            network: socialDraft.network,
+            url: normalizedUrl,
+            label: socialDraft.label.trim() || socialDraft.url.trim(),
+          };
+          setRaceHistory((prev) => {
+            const currentMap = prev?.driverSocials || {};
+            const currentList = currentMap[selectedRankingDriver] || [];
+            return {
+              ...prev,
+              driverSocials: {
+                ...currentMap,
+                [selectedRankingDriver]: [...currentList, newSocial],
+              },
+            };
+          });
+          setSocialDraft({ network: 'instagram', url: '', label: '' });
+          setShowAddSocialForm(false);
+        };
+        const handleDeleteSocial = (socialId) => {
+          setRaceHistory((prev) => {
+            const currentMap = prev?.driverSocials || {};
+            const currentList = currentMap[selectedRankingDriver] || [];
+            return {
+              ...prev,
+              driverSocials: {
+                ...currentMap,
+                [selectedRankingDriver]: currentList.filter((s) => s.id !== socialId),
+              },
+            };
+          });
         };
         return (
           <div
@@ -10758,7 +11072,7 @@ export default function App() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[88vh] w-full max-w-md flex-col rounded-2xl border border-[#334155] bg-[#0f172a] shadow-2xl overflow-hidden"
+              className="flex h-[min(86vh,680px)] w-full max-w-md flex-col rounded-2xl border border-[#334155] bg-[#0f172a] shadow-2xl overflow-hidden"
             >
               <div className="flex items-center justify-between gap-2 border-b border-[#334155] bg-[#1e293b] px-4 py-3">
                 <div className="min-w-0">
@@ -10779,7 +11093,7 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="p-4 overflow-y-auto space-y-3">
+              <div className="flex-1 min-h-0 p-4 overflow-y-auto space-y-3">
                 <div className="flex items-center gap-4 rounded-xl border border-[#334155] bg-[#1e293b]/50 p-3">
                   <DriverAvatar90s driver={selectedRankingDriver} size={140} />
                   <div className="flex-1 min-w-0 space-y-2.5">
@@ -10816,6 +11130,316 @@ export default function App() {
                       )}
                     </div>
                   </div>
+                </div>
+
+                {/* Dados do Piloto (Nascimento, Steam ID, E-mail) */}
+                <div className="rounded-xl border border-[#334155] bg-[#1e293b]/50 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Dados do Piloto
+                      </span>
+                      {driverBdayInfo && (
+                        <span className="inline-flex items-center rounded-full border border-pink-400/50 bg-pink-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-pink-200">
+                          {driverBdayInfo.isToday
+                            ? '🎂 Aniversário Hoje!'
+                            : driverBdayInfo.diffDays === 1
+                              ? '🎂 Amanhã!'
+                              : `🎂 Em ${driverBdayInfo.diffDays} dias`}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        showEditProfileForm ? setShowEditProfileForm(false) : openEditProfileForm()
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#334155] bg-[#0f172a] px-2 py-1 text-[10px] font-bold text-amber-300 hover:border-[#eab308] cursor-pointer"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      <span>{showEditProfileForm ? 'Fechar' : 'Editar'}</span>
+                    </button>
+                  </div>
+
+                  {!showEditProfileForm ? (
+                    driverProfile.birthDate || driverProfile.steamId || driverProfile.email ? (
+                      <div className="grid grid-cols-1 gap-1.5 text-[11px]">
+                        {driverProfile.birthDate && (() => {
+                          const age = getDriverAge(driverProfile.birthDate);
+                          return (
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-slate-400">Nascimento:</span>
+                              <span className="font-mono font-semibold text-slate-100">
+                                {fmtDate(driverProfile.birthDate)}
+                                {age !== null && (
+                                  <span className="ml-1.5 text-amber-300">({age} anos)</span>
+                                )}
+                              </span>
+                            </div>
+                          );
+                        })()}
+                        {driverProfile.steamId && (
+                          <div className="flex items-center justify-between gap-2 min-w-0">
+                            <span className="text-slate-400 shrink-0">Steam ID:</span>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <a
+                                href={getSteamProfileUrl(driverProfile.steamId)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Abrir perfil no Steam"
+                                className="truncate font-mono font-semibold text-sky-300 hover:text-sky-200 hover:underline"
+                              >
+                                {driverProfile.steamId}
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(driverProfile.steamId);
+                                  showToast('Steam ID copiado!', 'success');
+                                }}
+                                title="Copiar Steam ID"
+                                aria-label="Copiar Steam ID"
+                                className="shrink-0 rounded border border-[#334155] bg-[#0f172a] p-1 text-slate-400 hover:border-sky-400/60 hover:text-sky-300 cursor-pointer"
+                              >
+                                <Copy className="h-3 w-3" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                        {driverProfile.email && (
+                          <div className="flex items-center justify-between gap-2 min-w-0">
+                            <span className="text-slate-400 shrink-0">E-mail:</span>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <a
+                                href={`mailto:${driverProfile.email}`}
+                                className="truncate font-mono font-semibold text-amber-300 hover:underline"
+                              >
+                                {driverProfile.email}
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(driverProfile.email);
+                                  showToast('E-mail copiado!', 'success');
+                                }}
+                                title="Copiar E-mail"
+                                aria-label="Copiar E-mail"
+                                className="shrink-0 rounded border border-[#334155] bg-[#0f172a] p-1 text-slate-400 hover:border-amber-400/60 hover:text-amber-300 cursor-pointer"
+                              >
+                                <Copy className="h-3 w-3" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-500">
+                        Nenhum dado pessoal cadastrado (nascimento, Steam ID, e-mail).
+                      </p>
+                    )
+                  ) : (
+                    <form
+                      onSubmit={handleSaveProfile}
+                      className="rounded-lg border border-[#334155] bg-[#0f172a] p-2.5 space-y-2 text-xs"
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                            Data de Nascimento
+                          </label>
+                          <input
+                            type="date"
+                            value={profileDraft.birthDate}
+                            onChange={(e) =>
+                              setProfileDraft((prev) => ({ ...prev, birthDate: e.target.value }))
+                            }
+                            className="w-full rounded-lg border border-[#334155] bg-[#1e293b] px-2.5 py-1.5 text-xs text-slate-100 focus:border-[#eab308] focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                            Steam ID
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Ex: 76561198..."
+                            value={profileDraft.steamId}
+                            onChange={(e) =>
+                              setProfileDraft((prev) => ({ ...prev, steamId: e.target.value }))
+                            }
+                            className="w-full rounded-lg border border-[#334155] bg-[#1e293b] px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#eab308] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                          E-mail
+                        </label>
+                        <input
+                          type="email"
+                          placeholder="piloto@email.com"
+                          value={profileDraft.email}
+                          onChange={(e) =>
+                            setProfileDraft((prev) => ({ ...prev, email: e.target.value }))
+                          }
+                          className="w-full rounded-lg border border-[#334155] bg-[#1e293b] px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#eab308] focus:outline-none"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowEditProfileForm(false)}
+                          className="rounded-lg border border-[#334155] px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          className="rounded-lg bg-[#eab308] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-950 hover:bg-amber-400 cursor-pointer"
+                        >
+                          Salvar
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+
+                {/* Redes Sociais do Piloto */}
+                <div className="rounded-xl border border-[#334155] bg-[#1e293b]/50 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Redes Sociais
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddSocialForm((prev) => !prev)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#334155] bg-[#0f172a] px-2 py-1 text-[10px] font-bold text-amber-300 hover:border-[#eab308] cursor-pointer"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>{showAddSocialForm ? 'Fechar' : 'Adicionar Rede'}</span>
+                    </button>
+                  </div>
+
+                  {socials.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {socials.map((soc) => {
+                        const netLabel =
+                          soc.network === 'instagram'
+                            ? 'Instagram'
+                            : soc.network === 'youtube'
+                              ? 'YouTube'
+                              : 'Facebook';
+                        return (
+                          <div
+                            key={soc.id}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#334155] bg-[#0f172a] pl-2 pr-1 py-1 text-[11px] text-slate-200"
+                          >
+                            <a
+                              href={soc.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`Abrir ${netLabel}: ${soc.url}`}
+                              className="inline-flex items-center gap-1.5 hover:text-[#eab308] transition-colors"
+                            >
+                              <SocialBrandIcon network={soc.network} className="h-4 w-4 shrink-0" />
+                              <span className="max-w-[130px] truncate font-semibold">
+                                {soc.label || netLabel}
+                              </span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSocial(soc.id)}
+                              title="Remover rede social"
+                              className="rounded-full p-0.5 text-slate-500 hover:bg-rose-500/20 hover:text-rose-400 cursor-pointer"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    !showAddSocialForm && (
+                      <p className="text-[11px] text-slate-500">
+                        Nenhuma rede social adicionada.
+                      </p>
+                    )
+                  )}
+
+                  {showAddSocialForm && (
+                    <form
+                      onSubmit={handleSaveSocial}
+                      className="rounded-lg border border-[#334155] bg-[#0f172a] p-2.5 space-y-2 text-xs"
+                    >
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {[
+                          { id: 'instagram', label: 'Instagram' },
+                          { id: 'youtube', label: 'YouTube' },
+                          { id: 'facebook', label: 'Facebook' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              setSocialDraft((prev) => ({ ...prev, network: opt.id }))
+                            }
+                            className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                              socialDraft.network === opt.id
+                                ? 'border-[#eab308] bg-amber-500/15 text-white'
+                                : 'border-[#334155] bg-[#1e293b]/70 text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            <SocialBrandIcon network={opt.id} className="h-3.5 w-3.5 shrink-0" />
+                            <span>{opt.label}</span>
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          required
+                          placeholder={
+                            socialDraft.network === 'instagram'
+                              ? '@usuario ou link'
+                              : socialDraft.network === 'youtube'
+                                ? '@canal ou link'
+                                : 'usuario ou link'
+                          }
+                          value={socialDraft.url}
+                          onChange={(e) =>
+                            setSocialDraft((prev) => ({ ...prev, url: e.target.value }))
+                          }
+                          className="w-full rounded-lg border border-[#334155] bg-[#1e293b] px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#eab308] focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Rótulo opcional (ex: Pessoal)"
+                          value={socialDraft.label}
+                          onChange={(e) =>
+                            setSocialDraft((prev) => ({ ...prev, label: e.target.value }))
+                          }
+                          className="w-full rounded-lg border border-[#334155] bg-[#1e293b] px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#eab308] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowAddSocialForm(false)}
+                          className="rounded-lg border border-[#334155] px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          className="rounded-lg bg-[#eab308] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-950 hover:bg-amber-400 cursor-pointer"
+                        >
+                          Salvar
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </div>
 
                 {/* Sub-abas: Histórico FTR vs Sala de Troféus / Bio */}
@@ -10888,11 +11512,22 @@ export default function App() {
                     {!showAddTrophyForm ? (
                       <button
                         type="button"
-                        onClick={() => setShowAddTrophyForm(true)}
+                        onClick={() => {
+                          setEditingTrophyId(null);
+                          setTrophyDraft({
+                            eventName: '',
+                            position: '',
+                            date: '',
+                            category: '',
+                            simulator: 'LMU',
+                            photoDataUrl: '',
+                          });
+                          setShowAddTrophyForm(true);
+                        }}
                         className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-amber-500/50 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/20 transition-colors cursor-pointer"
                       >
                         <Plus className="h-4 w-4 text-[#eab308]" />
-                        <span>Adicionar Campeonato / Troféu</span>
+                        <span>Adicionar Campeonato / Etapa / Troféu</span>
                       </button>
                     ) : (
                       <form
@@ -10901,11 +11536,11 @@ export default function App() {
                       >
                         <div className="flex items-center justify-between">
                           <span className="font-bold uppercase tracking-wider text-[#eab308] text-[11px]">
-                            Novo Troféu / Conquista
+                            {editingTrophyId ? 'Editar Troféu / Conquista' : 'Novo Troféu / Conquista'}
                           </span>
                           <button
                             type="button"
-                            onClick={() => setShowAddTrophyForm(false)}
+                            onClick={closeTrophyForm}
                             className="text-slate-400 hover:text-white cursor-pointer"
                           >
                             <X className="h-4 w-4" />
@@ -10914,12 +11549,12 @@ export default function App() {
 
                         <div>
                           <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
-                            Nome do Evento / Campeonato *
+                            Nome do Evento / Etapa / Campeonato *
                           </label>
                           <input
                             type="text"
                             required
-                            placeholder="Ex: 24h de Le Mans Virtual / Liga FTR GT3"
+                            placeholder="Ex: Etapa 3 Granja Viana / 24h Le Mans Virtual"
                             value={trophyDraft.eventName}
                             onChange={(e) =>
                               setTrophyDraft((prev) => ({ ...prev, eventName: e.target.value }))
@@ -10965,7 +11600,7 @@ export default function App() {
                             </label>
                             <input
                               type="text"
-                              placeholder="Ex: LMGT3, GT3, LMP2"
+                              placeholder="Ex: LMGT3, GT3, Kart 13HP"
                               value={trophyDraft.category}
                               onChange={(e) =>
                                 setTrophyDraft((prev) => ({ ...prev, category: e.target.value }))
@@ -10975,7 +11610,7 @@ export default function App() {
                           </div>
                           <div>
                             <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
-                              Simulador
+                              Simulador / Modalidade
                             </label>
                             <select
                               value={trophyDraft.simulator}
@@ -10996,6 +11631,7 @@ export default function App() {
                               <option value="AMS2">AMS2</option>
                               <option value="PROJECT CARS 2">PROJECT CARS 2</option>
                               <option value="GRAN TURISMO">GRAN TURISMO</option>
+                              <option value="KART RENTAL">KART RENTAL</option>
                             </select>
                           </div>
                         </div>
@@ -11039,7 +11675,7 @@ export default function App() {
                         <div className="flex justify-end gap-2 pt-1">
                           <button
                             type="button"
-                            onClick={() => setShowAddTrophyForm(false)}
+                            onClick={closeTrophyForm}
                             className="rounded-lg border border-[#334155] bg-[#0f172a] px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
                           >
                             Cancelar
@@ -11048,7 +11684,7 @@ export default function App() {
                             type="submit"
                             className="rounded-lg bg-[#eab308] px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-amber-400 cursor-pointer"
                           >
-                            Salvar Troféu
+                            {editingTrophyId ? 'Salvar Alterações' : 'Salvar Troféu'}
                           </button>
                         </div>
                       </form>
@@ -11088,14 +11724,24 @@ export default function App() {
                               <div className="font-bold text-slate-100 leading-snug">
                                 {t.eventName}
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteTrophy(t.id)}
-                                title="Excluir troféu"
-                                className="shrink-0 rounded p-1 text-slate-500 hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                              <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleEditTrophy(t)}
+                                  title="Editar troféu"
+                                  className="rounded p-1 text-slate-400 hover:bg-amber-500/15 hover:text-[#eab308] cursor-pointer"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteTrophy(t.id)}
+                                  title="Excluir troféu"
+                                  className="rounded p-1 text-slate-500 hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -11218,14 +11864,22 @@ export default function App() {
                   </div>
                 ) : (
                   drivers.map((d) => (
-                    <div
+                    <button
+                      type="button"
                       key={`end-drv-${d.driver}`}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#1e293b]/80 px-3.5 py-2.5 text-xs"
+                      onClick={() => {
+                        setSelectedEnduranceRace(null);
+                        setSelectedRankingDriver(d.driver);
+                      }}
+                      title={`Abrir bio e histórico de ${d.driver}`}
+                      className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#1e293b]/80 px-3.5 py-2.5 text-left text-xs hover:border-[#eab308]/70 hover:bg-[#1e293b] transition-colors cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <DriverAvatar90s driver={d.driver} size={30} />
                         <div className="min-w-0">
-                          <div className="truncate font-bold text-white">{d.driver}</div>
+                          <div className="truncate font-bold text-white hover:text-[#eab308]">
+                            {d.driver}
+                          </div>
                           <div className="font-mono text-[11px] text-slate-400">
                             {d.stints} {d.stints === 1 ? 'stint' : 'stints'}
                           </div>
@@ -11234,7 +11888,7 @@ export default function App() {
                       <div className="font-mono font-extrabold text-[#22c55e] shrink-0">
                         {d.laps} voltas
                       </div>
-                    </div>
+                    </button>
                   ))
                 )}
               </div>
