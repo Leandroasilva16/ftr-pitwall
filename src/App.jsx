@@ -52,7 +52,7 @@ const DRIVERS = [
   'Leandro Agiani',
   'Marcelo Da Silva',
   'Mauricio Chara',
-  'Paulo Afonso',
+  'Paulo Alonso',
   'Rafael Barison',
   'Vitor Justen',
   'Convidado 01',
@@ -683,7 +683,7 @@ const DRIVER_PORTRAIT_PRESETS = {
     bgTop: '#172554',
     bgBot: '#0f172a',
   },
-  'Paulo Afonso': {
+  'Paulo Alonso': {
     suit: '#18181b',
     suitDark: '#09090b',
     stripe: '#84cc16',
@@ -757,7 +757,7 @@ const DRIVER_PHOTO_MAP = {
   'Leandro Agiani': '/drivers/leandro-agiani.jpg',
   'Marcelo Da Silva': '/drivers/marcelo-da-silva.jpg',
   'Mauricio Chara': '/drivers/mauricio-chara.jpg',
-  'Paulo Afonso': '/drivers/paulo-afonso.jpg',
+  'Paulo Alonso': '/drivers/paulo-afonso.jpg',
   'Rafael Barison': '/drivers/rafael-barison.jpg',
   'Vitor Justen': '/drivers/vitor-justen.jpg',
 };
@@ -766,7 +766,7 @@ const DRIVER_STATE_MAP = {
   'Leandro Agiani': { code: 'SP', name: 'São Paulo' },
   'Bruno Aguiar': { code: 'SP', name: 'São Paulo' },
   'Erich Terezzino': { code: 'SP', name: 'São Paulo' },
-  'Paulo Afonso': { code: 'SP', name: 'São Paulo' },
+  'Paulo Alonso': { code: 'SP', name: 'São Paulo' },
   'Rafael Barison': { code: 'MS', name: 'Mato Grosso do Sul' },
   'Iuri Soares': { code: 'RJ', name: 'Rio de Janeiro' },
   'Vitor Justen': { code: 'RJ', name: 'Rio de Janeiro' },
@@ -1161,7 +1161,7 @@ const DEFAULT_STINT_OVERRIDES = {
     tiresEndEnabled: false,
   },
   6: {
-    driver: 'Paulo Afonso',
+    driver: 'Paulo Alonso',
     pitScenario: 'fuel_only',
     tiresStart: { FL: 100, FR: 100, RL: 100, RR: 100 },
     tiresEnd: { FL: 65, FR: 60, RL: 72, RR: 70 },
@@ -3177,6 +3177,7 @@ export default function App() {
   const isPinLocked = !roomPin.trim() || !liveRoomEnabled;
 
   const isApplyingRemoteRef = useRef(false);
+  const hasCompletedInitialRoomSyncRef = useRef(false);
   const syncTimeoutRef = useRef(null);
   const toastTimeoutRef = useRef(null);
 
@@ -3282,6 +3283,7 @@ export default function App() {
 
   // Supabase Realtime Subscription (when configured and live room enabled)
   useEffect(() => {
+    hasCompletedInitialRoomSyncRef.current = false;
     if (!isSupabaseConfigured || !supabase || !liveRoomEnabled || !roomPin.trim()) {
       setSyncStatus('local');
       setLivePeersCount(1);
@@ -3313,7 +3315,8 @@ export default function App() {
           applyNormalizedState(normalized, true);
           setTimeout(() => {
             isApplyingRemoteRef.current = false;
-          }, 50);
+            hasCompletedInitialRoomSyncRef.current = true;
+          }, 80);
         } else {
           await supabase.from('race_strategies').upsert(
             {
@@ -3324,6 +3327,7 @@ export default function App() {
             },
             { onConflict: 'room_pin' }
           );
+          hasCompletedInitialRoomSyncRef.current = true;
         }
       } catch {
         if (!cancelled) setSyncStatus('error');
@@ -3391,7 +3395,8 @@ export default function App() {
       !supabase ||
       !liveRoomEnabled ||
       syncStatus !== 'live' ||
-      isApplyingRemoteRef.current
+      isApplyingRemoteRef.current ||
+      !hasCompletedInitialRoomSyncRef.current
     ) {
       return;
     }
@@ -3684,7 +3689,8 @@ export default function App() {
   const formatFinishPositionLabel = (pos) => {
     if (pos === 'DNF') return 'DNF';
     if (!pos) return '—';
-    return `P${pos}`;
+    const str = String(pos).trim();
+    return /^P/i.test(str) ? str.toUpperCase() : `P${str}`;
   };
 
   const getFinishPositionBadgeClass = (pos) => {
