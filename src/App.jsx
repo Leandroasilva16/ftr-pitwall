@@ -31,6 +31,8 @@ import {
   Calculator,
   Trophy,
   SlidersHorizontal,
+  Award,
+  Camera,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 
@@ -1401,6 +1403,44 @@ function normalizeMultiCarPayload(raw) {
     eventSignups: raw.eventSignups || {},
     raceHistory: raw.raceHistory || { driverTotals: {}, races: [] },
   };
+}
+
+/**
+ * Compresses an uploaded trophy image into a lightweight JPEG data URL.
+ */
+function compressTrophyPhoto(file, maxSize = 480, quality = 0.75) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxSize || height > maxSize) {
+          if (width >= height) {
+            height = Math.round((height * maxSize) / width);
+            width = maxSize;
+          } else {
+            width = Math.round((width * maxSize) / height);
+            height = maxSize;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(reader.result);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
 }
 
 /**
@@ -2819,6 +2859,17 @@ export default function App() {
     () => initialStateRef.current.raceHistory || { driverTotals: {}, races: [], driverEntries: {} }
   );
   const [selectedRankingDriver, setSelectedRankingDriver] = useState(null);
+  const [driverModalTab, setDriverModalTab] = useState('history');
+  const [showAddTrophyForm, setShowAddTrophyForm] = useState(false);
+  const [trophyDraft, setTrophyDraft] = useState({
+    eventName: '',
+    position: '',
+    date: '',
+    category: '',
+    simulator: 'LMU',
+    photoDataUrl: '',
+  });
+  const [trophyPhotoPreview, setTrophyPhotoPreview] = useState(null);
   const [selectedEnduranceRace, setSelectedEnduranceRace] = useState(null);
   const [tiresEndModalTarget, setTiresEndModalTarget] = useState(null);
   const [showRaceRankingModal, setShowRaceRankingModal] = useState(false);
@@ -2927,6 +2978,7 @@ export default function App() {
   const [selectedTireCornerModal, setSelectedTireCornerModal] = useState(null);
   const [circuitModalOpen, setCircuitModalOpen] = useState(false);
   const [overviewModalOpen, setOverviewModalOpen] = useState(false);
+  const [pitInfoModalOpen, setPitInfoModalOpen] = useState(false);
   const [cloneModalOpen, setCloneModalOpen] = useState(false);
   const [carLineupModalOpen, setCarLineupModalOpen] = useState(false);
   const [tireWearCalcOpen, setTireWearCalcOpen] = useState(false);
@@ -5104,91 +5156,63 @@ export default function App() {
 
               {/* Live Room (PIN) Trigger — Desktop separate, Mobile unified with Status */}
               <div className="relative">
-                {/* Desktop animated trigger */}
-                <div
-                  className={`hidden sm:inline-flex relative overflow-hidden rounded-lg p-[1.5px] transition-shadow ${syncStatus === 'live'
-                    ? 'shadow-[0_0_14px_rgba(34,197,94,0.3)]'
-                    : 'shadow-[0_0_18px_rgba(234,179,8,0.4)]'
+                {/* Desktop trigger */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPinDraft(roomPin);
+                    setRoomModalOpen((prev) => !prev);
+                  }}
+                  className={`hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1.5 text-xs font-bold transition-colors cursor-pointer ${syncStatus === 'live'
+                    ? 'border-emerald-500/45 bg-[#0b1f17] text-emerald-300 hover:bg-[#0f291e]'
+                    : 'border-amber-500/45 bg-[#1a1608] text-amber-200 hover:bg-[#241e0a]'
                     }`}
+                  title="Configurar Sala Ao Vivo (PIN)"
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute inset-[-150%] animate-[spin_2.6s_linear_infinite] ${syncStatus === 'live'
-                      ? 'bg-[conic-gradient(from_0deg,transparent_0deg_240deg,#22c55e_305deg,#86efac_335deg,transparent_360deg)]'
-                      : 'bg-[conic-gradient(from_0deg,transparent_0deg_230deg,#eab308_300deg,#fef08a_335deg,transparent_360deg)]'
+                  <Radio
+                    className={`h-3.5 w-3.5 ${syncStatus === 'live'
+                      ? 'text-[#22c55e] animate-pulse'
+                      : 'text-[#eab308]'
                       }`}
                   />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPinDraft(roomPin);
-                      setRoomModalOpen((prev) => !prev);
-                    }}
-                    className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2 py-1.5 text-xs font-bold transition-colors cursor-pointer ${syncStatus === 'live'
-                      ? 'bg-[#0b1f17] text-emerald-300 hover:bg-[#0f291e]'
-                      : 'bg-[#1a1608] text-amber-200 hover:bg-[#241e0a]'
-                      }`}
-                    title="Configurar Sala Ao Vivo (PIN)"
-                  >
-                    <Radio
-                      className={`h-3.5 w-3.5 ${syncStatus === 'live'
-                        ? 'text-[#22c55e] animate-pulse'
-                        : 'text-[#eab308] animate-bounce'
-                        }`}
-                    />
-                    <span className="hidden 2xl:inline">
-                      {syncStatus === 'live' ? 'Sala:' : 'Conectar:'}
-                    </span>
-                    <span className="font-mono text-[11px] font-extrabold text-white">
-                      {roomPin || 'PIN'}
-                    </span>
-                  </button>
-                </div>
+                  <span className="hidden 2xl:inline">
+                    {syncStatus === 'live' ? 'Sala:' : 'Conectar:'}
+                  </span>
+                  <span className="font-mono text-[11px] font-extrabold text-white">
+                    {roomPin || 'PIN'}
+                  </span>
+                </button>
 
-                {/* Mobile animated unified trigger */}
-                <div
-                  className={`inline-flex sm:hidden relative overflow-hidden rounded-lg p-[1.5px] transition-shadow ${syncStatus === 'live'
-                    ? 'shadow-[0_0_14px_rgba(34,197,94,0.3)]'
-                    : 'shadow-[0_0_18px_rgba(234,179,8,0.42)]'
+                {/* Mobile unified trigger */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPinDraft(roomPin);
+                    setRoomModalOpen((prev) => !prev);
+                  }}
+                  className={`inline-flex sm:hidden items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1 text-center transition-colors cursor-pointer ${syncStatus === 'live'
+                    ? 'border-emerald-500/45 bg-[#0b1f17] text-[#22c55e]'
+                    : 'border-amber-500/45 bg-[#1a1608] text-amber-200'
                     }`}
+                  title="Status e Sala Ao Vivo (PIN)"
                 >
                   <span
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute inset-[-150%] animate-[spin_2.6s_linear_infinite] ${syncStatus === 'live'
-                      ? 'bg-[conic-gradient(from_0deg,transparent_0deg_240deg,#22c55e_305deg,#86efac_335deg,transparent_360deg)]'
-                      : 'bg-[conic-gradient(from_0deg,transparent_0deg_230deg,#eab308_300deg,#fef08a_335deg,transparent_360deg)]'
+                    className={`h-2 w-2 shrink-0 rounded-full ${syncStatus === 'live'
+                      ? 'bg-[#22c55e] animate-pulse'
+                      : 'bg-[#eab308]'
                       }`}
                   />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPinDraft(roomPin);
-                      setRoomModalOpen((prev) => !prev);
-                    }}
-                    className={`relative inline-flex items-center justify-center gap-1.5 rounded-[7px] px-2.5 py-1 text-center transition-colors cursor-pointer ${syncStatus === 'live'
-                      ? 'bg-[#0b1f17] text-[#22c55e]'
-                      : 'bg-[#1a1608] text-amber-200'
-                      }`}
-                    title="Status e Sala Ao Vivo (PIN)"
-                  >
-                    <span
-                      className={`h-2 w-2 shrink-0 rounded-full ${syncStatus === 'live'
-                        ? 'bg-[#22c55e] animate-pulse'
-                        : 'bg-[#eab308] animate-ping'
-                        }`}
-                    />
-                    <span className="flex flex-col items-center leading-tight">
-                      <span className="whitespace-nowrap text-[9px] font-bold uppercase tracking-wider opacity-95">
-                        {syncStatus === 'live'
-                          ? `Ao Vivo (${String(livePeersCount).padStart(2, '0')})`
-                          : 'Modo Local'}
-                      </span>
-                      <span className="font-mono text-[10px] font-extrabold text-white">
-                        {roomPin || 'Conectar'}
-                      </span>
+                  <span className="flex flex-col items-center leading-tight">
+                    <span className="whitespace-nowrap text-[9px] font-bold uppercase tracking-wider opacity-95">
+                      {syncStatus === 'live'
+                        ? `Ao Vivo (${String(livePeersCount).padStart(2, '0')})`
+                        : 'Modo Local'}
                     </span>
-                  </button>
-                </div>
+                    <span className="font-mono text-[10px] font-extrabold text-white">
+                      {roomPin || 'Conectar'}
+                    </span>
+                  </span>
+                </button>
 
                 {roomModalOpen && (
                   <div
@@ -5292,10 +5316,10 @@ export default function App() {
                 disabled={isPinLocked}
                 onClick={() => setWhatsAppExportModalOpen(true)}
                 className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1.5 sm:px-2.5 text-xs font-bold transition-all ${isPinLocked
-                  ? 'border-amber-500/30 bg-[#eab308]/40 text-slate-950 opacity-40 pointer-events-none'
+                  ? 'border-[#25D366]/30 bg-[#25D366]/40 text-slate-950 opacity-40 pointer-events-none'
                   : copied
-                    ? 'border-emerald-500/60 bg-emerald-500/20 text-[#22c55e] cursor-pointer'
-                    : 'border-amber-500/50 bg-[#eab308] text-slate-950 hover:bg-amber-400 cursor-pointer'
+                    ? 'border-emerald-400 bg-emerald-500/20 text-[#22c55e] cursor-pointer'
+                    : 'border-[#25D366]/70 bg-[#25D366] text-slate-950 hover:bg-[#22c35e] cursor-pointer'
                   }`}
               >
                 {copied ? (
@@ -5342,7 +5366,7 @@ export default function App() {
                           ? 'Voltar para a tela anterior'
                           : 'Ver conjunto detalhado de pneus usados'
                     }
-                    className={`w-full sm:hidden flex items-center justify-between gap-2 rounded-lg border bg-[#1e293b] px-2.5 py-1.5 text-[10px] font-mono transition-all ${showWearHeader ? 'border-amber-500/35' : 'border-emerald-500/35'
+                    className={`w-full h-[44px] sm:hidden flex items-center justify-between gap-2 rounded-lg border bg-[#1e293b] px-2.5 py-1.5 text-[10px] font-mono transition-all ${showWearHeader ? 'border-amber-500/35' : 'border-emerald-500/35'
                       } ${isPinLocked
                         ? 'opacity-50 pointer-events-none'
                         : 'cursor-pointer hover:border-amber-400/60 active:scale-[0.99]'
@@ -5558,21 +5582,7 @@ export default function App() {
                 )}
               </div>
 
-              {/* Grupo 2: Visão Geral FTR */}
-              <div className="flex w-full md:w-auto items-center justify-end md:ml-auto">
-                <button
-                  type="button"
-                  onClick={() => setOverviewModalOpen(true)}
-                  className="inline-flex w-full md:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-500/20 transition-colors cursor-pointer"
-                  title="Comparar pilotos e pitstops de todos os carros lado a lado"
-                >
-                  <LayoutGrid className="h-3.5 w-3.5 shrink-0 text-[#eab308]" />
-                  <span>Visão Geral FTR</span>
-                  <span className="rounded bg-amber-500/20 px-1 font-mono text-[10px] text-amber-300">
-                    {carOrder.length}
-                  </span>
-                </button>
-              </div>
+              {/* Grupo 2: Visão Geral FTR removido */}
             </div>
           </div>
         </header>
@@ -5621,11 +5631,10 @@ export default function App() {
             </div>
           )}
 
-          {/* MOBILE SWIPEABLE 2-PAGE VIEW (< lg) */}
+          {/* MOBILE 2-PAGE VIEW (< lg, swipe disabled — use floating pill) */}
           <div
             ref={mobilePagerRef}
-            onScroll={handleMobilePagerScroll}
-            className={`lg:hidden flex items-start flex-1 w-full overflow-x-auto snap-x snap-mandatory scroll-smooth pb-24 md:pb-0 ${isPinLocked ? 'pointer-events-none select-none opacity-0' : ''
+            className={`lg:hidden flex items-start flex-1 w-full overflow-x-hidden scroll-smooth pb-24 md:pb-0 ${isPinLocked ? 'pointer-events-none select-none opacity-0' : ''
               }`}
             style={{ scrollbarWidth: 'none' }}
           >
@@ -6048,9 +6057,20 @@ export default function App() {
                   </div>
 
                   <div className="border-t border-[#334155] pt-3">
-                    <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                      <Wrench className="h-3.5 w-3.5 text-[#eab308]" />
-                      <span>Pitstop LMU (Dinâmico)</span>
+                    <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                      <div className="flex items-center gap-1.5">
+                        <Wrench className="h-3.5 w-3.5 text-[#eab308]" />
+                        <span>Pitstop LMU (Dinâmico)</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPitInfoModalOpen(true)}
+                        title="Informações de tempos de Pitstop LMU"
+                        aria-label="Informações de tempos de Pitstop LMU"
+                        className="flex h-5 w-5 items-center justify-center rounded-full border border-slate-500/70 bg-slate-800 text-[11px] font-bold text-slate-200 hover:border-[#eab308] hover:text-[#eab308] transition-colors cursor-pointer"
+                      >
+                        ?
+                      </button>
                     </div>
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
@@ -6066,13 +6086,6 @@ export default function App() {
                           <span className="text-xs text-slate-500">s</span>
                         </div>
                       </div>
-                      <p className="rounded-md border border-[#334155]/80 bg-[#0f172a]/60 px-2.5 py-1.5 text-[10px] leading-relaxed text-slate-400">
-                        Vazão: 2,5{telemetry.isElms ? 'L' : '%'}/s + 3s • Pneus sequenciais:{' '}
-                        <strong className="text-slate-200">
-                          {params.carClass === 'LMGT3' || params.carClass === 'GTE' ? '8,5s' : '8,0s'}
-                        </strong>
-                        /pneu • Troca de piloto: 25s (paralela ao combustível).
-                      </p>
                     </div>
                   </div>
                 </div>
@@ -6313,7 +6326,7 @@ export default function App() {
                                       title={isCollapsed ? 'Expandir stint' : 'Minimizar stint'}
                                       className="inline-flex items-center justify-center rounded-md transition-transform active:scale-95 cursor-pointer"
                                     >
-                                      <DriverAvatar90s driver={row.driver} size={28} />
+                                      <DriverAvatar90s driver={row.driver} size={44} />
                                     </button>
                                   )}
                                   <span
@@ -6351,7 +6364,6 @@ export default function App() {
                               {!isCollapsed && row.type !== 'fp' && (
                                 <>
                                   <div className="flex items-center gap-3">
-                                    <DriverAvatar90s driver={row.driver} size={52} />
                                     <div className="flex-1 min-w-0">
                                       <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-400">
                                         Piloto
@@ -7413,9 +7425,20 @@ export default function App() {
 
                   {/* Pitstop Times */}
                   <div className="border-t border-[#334155] pt-3">
-                    <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                      <Wrench className="h-3.5 w-3.5 text-[#eab308]" />
-                      <span>Pitstop LMU (Dinâmico)</span>
+                    <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                      <div className="flex items-center gap-1.5">
+                        <Wrench className="h-3.5 w-3.5 text-[#eab308]" />
+                        <span>Pitstop LMU (Dinâmico)</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPitInfoModalOpen(true)}
+                        title="Informações de tempos de Pitstop LMU"
+                        aria-label="Informações de tempos de Pitstop LMU"
+                        className="flex h-5 w-5 items-center justify-center rounded-full border border-slate-500/70 bg-slate-800 text-[11px] font-bold text-slate-200 hover:border-[#eab308] hover:text-[#eab308] transition-colors cursor-pointer"
+                      >
+                        ?
+                      </button>
                     </div>
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
@@ -7431,13 +7454,6 @@ export default function App() {
                           <span className="text-xs text-slate-500">s</span>
                         </div>
                       </div>
-                      <p className="rounded-md border border-[#334155]/80 bg-[#0f172a]/60 px-2.5 py-1.5 text-[10px] leading-relaxed text-slate-400">
-                        Vazão: 2,5{telemetry.isElms ? 'L' : '%'}/s + 3s • Pneus sequenciais:{' '}
-                        <strong className="text-slate-200">
-                          {params.carClass === 'LMGT3' || params.carClass === 'GTE' ? '8,5s' : '8,0s'}
-                        </strong>
-                        /pneu • Troca de piloto: 25s (paralela ao combustível).
-                      </p>
                     </div>
                   </div>
 
@@ -8349,7 +8365,7 @@ export default function App() {
                                       title={isCollapsed ? 'Expandir stint' : 'Minimizar stint'}
                                       className="inline-flex items-center justify-center rounded-md transition-transform active:scale-95 cursor-pointer"
                                     >
-                                      <DriverAvatar90s driver={row.driver} size={28} />
+                                      <DriverAvatar90s driver={row.driver} size={44} />
                                     </button>
                                   )}
                                   <span
@@ -8387,7 +8403,6 @@ export default function App() {
                               {!isCollapsed && row.type !== 'fp' && (
                                 <>
                                   <div className="flex items-center gap-3">
-                                    <DriverAvatar90s driver={row.driver} size={52} />
                                     <div className="flex-1 min-w-0">
                                       <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-400">
                                         Piloto
@@ -10107,12 +10122,62 @@ export default function App() {
             </div>
           )}
 
+          {pitInfoModalOpen && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+              onClick={() => setPitInfoModalOpen(false)}
+            >
+              <div
+                className="w-full max-w-md rounded-2xl border border-[#334155] bg-[#0f172a] shadow-2xl overflow-hidden"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between border-b border-[#334155] bg-[#1e293b] px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <Wrench className="h-4 w-4 text-[#eab308]" />
+                    <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+                      Tempos de Pitstop LMU
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPitInfoModalOpen(false)}
+                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-700 hover:text-white cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="p-4 space-y-3 text-xs text-slate-300 leading-relaxed">
+                  <div className="rounded-lg border border-[#334155] bg-[#1e293b]/70 p-3 space-y-2">
+                    <p>
+                      <strong className="text-[#eab308]">Abastecimento / Energia:</strong> O tempo para encher o tanque de <strong className="text-white">0% até 100% de energia</strong> é de <strong className="text-white">30s</strong> (vazão aproximada de <strong className="text-white">3,33%/s</strong>).
+                    </p>
+                    <p>
+                      <strong className="text-[#eab308]">Troca de pneus:</strong> A troca dos <strong className="text-white">4 pneus</strong> leva <strong className="text-white">13s</strong> (pneus sequenciais: <strong className="text-white">6,5s</strong>).
+                    </p>
+                    <p>
+                      <strong className="text-[#eab308]">Troca de piloto:</strong> <strong className="text-white">25s</strong> (ocorre em paralelo ao abastecimento).
+                    </p>
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setPitInfoModalOpen(false)}
+                      className="rounded-lg bg-[#eab308] px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-amber-400 transition-colors cursor-pointer"
+                    >
+                      Entendido
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* MOBILE FLOATING PILL NAVIGATION BAR (< 768px) */}
       {!isPinLocked && (
         <nav
           aria-label="Navegação principal mobile"
           style={{ bottom: 'calc(20px + env(safe-area-inset-bottom, 0px))' }}
-          className="md:hidden fixed left-1/2 -translate-x-1/2 z-50 flex w-[92%] max-w-[420px] items-center justify-between rounded-full border border-[#334155] bg-[#1e293b]/85 px-3 py-1.5 backdrop-blur-md shadow-[0_10px_30px_rgba(2,6,23,0.85)]"
+          className="md:hidden fixed left-1/2 -translate-x-1/2 z-50 flex w-[92%] max-w-[420px] items-center justify-between rounded-full border border-slate-500/70 bg-slate-800/95 px-3 py-1.5 backdrop-blur-xl ring-1 ring-white/10 shadow-[0_12px_36px_rgba(0,0,0,0.95),0_0_20px_rgba(234,179,8,0.12)]"
         >
           {[
             {
@@ -10611,6 +10676,7 @@ export default function App() {
       {/* DRIVER RACE HISTORY DETAILS MODAL */}
       {selectedRankingDriver && (() => {
         const entries = raceHistory?.driverEntries?.[selectedRankingDriver] || [];
+        const trophies = raceHistory?.driverTrophies?.[selectedRankingDriver] || [];
         const rankIdx = savedRaceRanking.findIndex((d) => d.driver === selectedRankingDriver);
         const rankPos = rankIdx >= 0 ? rankIdx + 1 : null;
         const totalStats =
@@ -10623,14 +10689,76 @@ export default function App() {
           const [y, m, d] = iso.split('-');
           return `${d}/${m}/${y}`;
         };
+        const handleSaveTrophy = (e) => {
+          e.preventDefault();
+          if (!trophyDraft.eventName.trim()) return;
+          const newEntry = {
+            id: `trophy-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            eventName: trophyDraft.eventName.trim(),
+            position: trophyDraft.position.trim() || 'Participação',
+            date: trophyDraft.date.trim(),
+            category: trophyDraft.category.trim(),
+            simulator: trophyDraft.simulator.trim() || 'LMU',
+            photoDataUrl: trophyDraft.photoDataUrl || '',
+          };
+          setRaceHistory((prev) => {
+            const currentMap = prev?.driverTrophies || {};
+            const currentList = currentMap[selectedRankingDriver] || [];
+            return {
+              ...prev,
+              driverTrophies: {
+                ...currentMap,
+                [selectedRankingDriver]: [newEntry, ...currentList],
+              },
+            };
+          });
+          setTrophyDraft({
+            eventName: '',
+            position: '',
+            date: '',
+            category: '',
+            simulator: 'LMU',
+            photoDataUrl: '',
+          });
+          setShowAddTrophyForm(false);
+        };
+        const handleDeleteTrophy = (trophyId) => {
+          setRaceHistory((prev) => {
+            const currentMap = prev?.driverTrophies || {};
+            const currentList = currentMap[selectedRankingDriver] || [];
+            return {
+              ...prev,
+              driverTrophies: {
+                ...currentMap,
+                [selectedRankingDriver]: currentList.filter((t) => t.id !== trophyId),
+              },
+            };
+          });
+        };
+        const handleTrophyPhotoChange = async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            const compressed = await compressTrophyPhoto(file);
+            setTrophyDraft((prev) => ({ ...prev, photoDataUrl: compressed }));
+          } catch {
+            // ignore invalid image
+          }
+          e.target.value = '';
+        };
+        const closeDriverModal = () => {
+          setSelectedRankingDriver(null);
+          setShowAddTrophyForm(false);
+          setDriverModalTab('history');
+        };
         return (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-            onClick={() => setSelectedRankingDriver(null)}
+            onClick={closeDriverModal}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl border border-[#334155] bg-[#0f172a] shadow-2xl overflow-hidden"
+              className="flex max-h-[88vh] w-full max-w-md flex-col rounded-2xl border border-[#334155] bg-[#0f172a] shadow-2xl overflow-hidden"
             >
               <div className="flex items-center justify-between gap-2 border-b border-[#334155] bg-[#1e293b] px-4 py-3">
                 <div className="min-w-0">
@@ -10644,7 +10772,7 @@ export default function App() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSelectedRankingDriver(null)}
+                  onClick={closeDriverModal}
                   className="rounded-lg border border-[#334155] bg-[#0f172a] p-1 text-slate-400 hover:text-white cursor-pointer"
                 >
                   <X className="h-4 w-4" />
@@ -10689,47 +10817,352 @@ export default function App() {
                     </div>
                   </div>
                 </div>
-                {entries.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[#334155] bg-[#1e293b]/50 p-5 text-center text-xs text-slate-400">
-                    Nenhum registro detalhado por pista e data ainda.
-                  </div>
-                ) : (
-                  entries.map((ent, idx) => (
-                    <div
-                      key={`drv-hist-${idx}`}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#1e293b]/80 px-3.5 py-2.5 text-xs"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        {ent.position && (
-                          <span
-                            className={`flex h-7 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-extrabold ${getFinishPositionBadgeClass(
-                              ent.position
-                            )}`}
-                          >
-                            {formatFinishPositionLabel(ent.position)}
-                          </span>
-                        )}
-                        <div className="min-w-0">
-                          <div className="truncate font-bold text-slate-100">{ent.circuit}</div>
-                          <div className="font-mono text-[11px] text-slate-400">
-                            {fmtDate(ent.date)}
+
+                {/* Sub-abas: Histórico FTR vs Sala de Troféus / Bio */}
+                <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#334155] bg-[#1e293b]/60 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setDriverModalTab('history')}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                      driverModalTab === 'history'
+                        ? 'bg-[#eab308] text-slate-950'
+                        : 'text-slate-300 hover:bg-slate-800/80'
+                    }`}
+                  >
+                    <Flag className="h-3.5 w-3.5" />
+                    <span>Histórico FTR ({entries.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDriverModalTab('trophies')}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                      driverModalTab === 'trophies'
+                        ? 'bg-[#eab308] text-slate-950'
+                        : 'text-slate-300 hover:bg-slate-800/80'
+                    }`}
+                  >
+                    <Award className="h-3.5 w-3.5" />
+                    <span>Troféus / Bio ({trophies.length})</span>
+                  </button>
+                </div>
+
+                {driverModalTab === 'history' ? (
+                  entries.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-[#334155] bg-[#1e293b]/50 p-5 text-center text-xs text-slate-400">
+                      Nenhum registro detalhado por pista e data ainda.
+                    </div>
+                  ) : (
+                    entries.map((ent, idx) => (
+                      <div
+                        key={`drv-hist-${idx}`}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-[#334155] bg-[#1e293b]/80 px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {ent.position && (
+                            <span
+                              className={`flex h-7 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-extrabold ${getFinishPositionBadgeClass(
+                                ent.position
+                              )}`}
+                            >
+                              {formatFinishPositionLabel(ent.position)}
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <div className="truncate font-bold text-slate-100">{ent.circuit}</div>
+                            <div className="font-mono text-[11px] text-slate-400">
+                              {fmtDate(ent.date)}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0 font-mono">
+                          <div className="font-extrabold text-[#eab308]">{ent.laps} voltas</div>
+                          <div className="text-[11px] text-slate-400">
+                            {ent.stints} {ent.stints === 1 ? 'stint' : 'stints'}
                           </div>
                         </div>
                       </div>
-                      <div className="text-right shrink-0 font-mono">
-                        <div className="font-extrabold text-[#eab308]">{ent.laps} voltas</div>
-                        <div className="text-[11px] text-slate-400">
-                          {ent.stints} {ent.stints === 1 ? 'stint' : 'stints'}
+                    ))
+                  )
+                ) : (
+                  <div className="space-y-2.5">
+                    {!showAddTrophyForm ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowAddTrophyForm(true)}
+                        className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-amber-500/50 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/20 transition-colors cursor-pointer"
+                      >
+                        <Plus className="h-4 w-4 text-[#eab308]" />
+                        <span>Adicionar Campeonato / Troféu</span>
+                      </button>
+                    ) : (
+                      <form
+                        onSubmit={handleSaveTrophy}
+                        className="rounded-xl border border-amber-500/40 bg-[#1e293b] p-3 space-y-2.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold uppercase tracking-wider text-[#eab308] text-[11px]">
+                            Novo Troféu / Conquista
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setShowAddTrophyForm(false)}
+                            className="text-slate-400 hover:text-white cursor-pointer"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
                         </div>
+
+                        <div>
+                          <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                            Nome do Evento / Campeonato *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Ex: 24h de Le Mans Virtual / Liga FTR GT3"
+                            value={trophyDraft.eventName}
+                            onChange={(e) =>
+                              setTrophyDraft((prev) => ({ ...prev, eventName: e.target.value }))
+                            }
+                            className="w-full rounded-lg border border-[#334155] bg-[#0f172a] px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#eab308] focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                              Posição Final
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="Ex: 1º / Campeão / P2"
+                              value={trophyDraft.position}
+                              onChange={(e) =>
+                                setTrophyDraft((prev) => ({ ...prev, position: e.target.value }))
+                              }
+                              className="w-full rounded-lg border border-[#334155] bg-[#0f172a] px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#eab308] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                              Data do Evento
+                            </label>
+                            <input
+                              type="date"
+                              value={trophyDraft.date}
+                              onChange={(e) =>
+                                setTrophyDraft((prev) => ({ ...prev, date: e.target.value }))
+                              }
+                              className="w-full rounded-lg border border-[#334155] bg-[#0f172a] px-2.5 py-1.5 text-xs text-slate-100 focus:border-[#eab308] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                              Categoria
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="Ex: LMGT3, GT3, LMP2"
+                              value={trophyDraft.category}
+                              onChange={(e) =>
+                                setTrophyDraft((prev) => ({ ...prev, category: e.target.value }))
+                              }
+                              className="w-full rounded-lg border border-[#334155] bg-[#0f172a] px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#eab308] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                              Simulador
+                            </label>
+                            <select
+                              value={trophyDraft.simulator}
+                              onChange={(e) =>
+                                setTrophyDraft((prev) => ({ ...prev, simulator: e.target.value }))
+                              }
+                              className="w-full rounded-lg border border-[#334155] bg-[#0f172a] px-2 py-1.5 text-xs text-slate-100 focus:border-[#eab308] focus:outline-none"
+                            >
+                              <option value="LMU">LMU</option>
+                              <option value="AC1">AC1</option>
+                              <option value="ACC">ACC</option>
+                              <option value="ACE">ACE</option>
+                              <option value="RFACTOR 1">RFACTOR 1</option>
+                              <option value="RFACTOR 2">RFACTOR 2</option>
+                              <option value="IRACING">IRACING</option>
+                              <option value="GAME STOCK CAR">GAME STOCK CAR</option>
+                              <option value="AMS1">AMS1</option>
+                              <option value="AMS2">AMS2</option>
+                              <option value="PROJECT CARS 2">PROJECT CARS 2</option>
+                              <option value="GRAN TURISMO">GRAN TURISMO</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                            Foto do Troféu (opcional)
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#334155] bg-[#0f172a] px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-[#eab308] cursor-pointer">
+                              <Camera className="h-3.5 w-3.5 text-[#eab308]" />
+                              <span>{trophyDraft.photoDataUrl ? 'Trocar Foto' : 'Escolher Foto'}</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={handleTrophyPhotoChange}
+                                className="hidden"
+                              />
+                            </label>
+                            {trophyDraft.photoDataUrl && (
+                              <div className="flex items-center gap-2">
+                                <img
+                                  src={trophyDraft.photoDataUrl}
+                                  alt="Prévia do troféu"
+                                  className="h-9 w-9 rounded-lg border border-[#334155] object-cover"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setTrophyDraft((prev) => ({ ...prev, photoDataUrl: '' }))
+                                  }
+                                  className="text-[11px] text-rose-400 hover:text-rose-300 cursor-pointer"
+                                >
+                                  Remover
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex justify-end gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setShowAddTrophyForm(false)}
+                            className="rounded-lg border border-[#334155] bg-[#0f172a] px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="submit"
+                            className="rounded-lg bg-[#eab308] px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-amber-400 cursor-pointer"
+                          >
+                            Salvar Troféu
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    {trophies.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-[#334155] bg-[#1e293b]/50 p-5 text-center text-xs text-slate-400">
+                        Nenhum campeonato ou troféu registrado na bio ainda.
                       </div>
-                    </div>
-                  ))
+                    ) : (
+                      trophies.map((t) => (
+                        <div
+                          key={t.id}
+                          className="flex items-start gap-3 rounded-xl border border-[#334155] bg-[#1e293b]/80 p-3 text-xs"
+                        >
+                          {t.photoDataUrl ? (
+                            <button
+                              type="button"
+                              onClick={() => setTrophyPhotoPreview({ url: t.photoDataUrl, title: t.eventName })}
+                              className="shrink-0 overflow-hidden rounded-lg border border-amber-500/40 bg-[#0f172a] hover:opacity-90 cursor-pointer"
+                              title="Ampliar foto do troféu"
+                            >
+                              <img
+                                src={t.photoDataUrl}
+                                alt={t.eventName}
+                                className="h-14 w-14 object-cover"
+                              />
+                            </button>
+                          ) : (
+                            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-[#334155] bg-[#0f172a] text-[#eab308]">
+                              <Trophy className="h-6 w-6" />
+                            </div>
+                          )}
+
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="font-bold text-slate-100 leading-snug">
+                                {t.eventName}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteTrophy(t.id)}
+                                title="Excluir troféu"
+                                className="shrink-0 rounded p-1 text-slate-500 hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {t.position && (
+                                <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#eab308]">
+                                  🏆 {t.position}
+                                </span>
+                              )}
+                              {t.category && (
+                                <span className="rounded-md border border-[#334155] bg-[#0f172a] px-1.5 py-0.5 text-[10px] font-semibold text-slate-200">
+                                  {t.category}
+                                </span>
+                              )}
+                              {t.simulator && (
+                                <span className="rounded-md border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
+                                  {t.simulator}
+                                </span>
+                              )}
+                            </div>
+
+                            {t.date && (
+                              <div className="font-mono text-[10px] text-slate-400">
+                                {fmtDate(t.date)}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 )}
               </div>
             </div>
           </div>
         );
       })()}
+
+      {/* TROPHY PHOTO ZOOM LIGHTBOX */}
+      {trophyPhotoPreview && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+          onClick={() => setTrophyPhotoPreview(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-lg w-full rounded-2xl border border-[#334155] bg-[#0f172a] p-3 shadow-2xl space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-xs font-bold text-white">
+                {trophyPhotoPreview.title}
+              </span>
+              <button
+                type="button"
+                onClick={() => setTrophyPhotoPreview(null)}
+                className="rounded-lg border border-[#334155] bg-[#1e293b] p-1 text-slate-300 hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <img
+              src={trophyPhotoPreview.url}
+              alt={trophyPhotoPreview.title}
+              className="max-h-[75vh] w-full rounded-xl object-contain bg-black/40"
+            />
+          </div>
+        </div>
+      )}
 
       {/* ENDURANCE RACE DRIVERS DETAIL MODAL */}
       {selectedEnduranceRace && (() => {
