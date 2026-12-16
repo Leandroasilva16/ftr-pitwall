@@ -4611,17 +4611,17 @@ export default function App() {
     if (mobilePagerRef.current) {
       mobilePagerRef.current.scrollTo({
         left: pageIdx * mobilePagerRef.current.clientWidth,
-        behavior: 'smooth',
+        behavior: 'auto',
       });
     }
     if (pageIdx === 0 || pageIdx === 1 || pageIdx === 3 || pageIdx === 4) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
   };
 
   useEffect(() => {
     if (mobilePage === 3 || mobilePage === 4) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
   }, [mobilePage]);
 
@@ -5337,7 +5337,15 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex w-full sm:w-auto flex-wrap sm:flex-nowrap items-center justify-between sm:justify-start gap-1.5 shrink-0">
+            <div
+              className={`${
+                mobilePage === 3 ||
+                mobilePage === 4 ||
+                (mobilePage === 2 && mobileNavSection === 'calendar')
+                  ? 'hidden sm:flex'
+                  : 'flex'
+              } w-full sm:w-auto flex-wrap sm:flex-nowrap items-center justify-between sm:justify-start gap-1.5 shrink-0`}
+            >
               {/* Desktop Connection Status Pill */}
               <div
                 className={`hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-semibold ${syncStatus === 'live'
@@ -5841,7 +5849,7 @@ export default function App() {
           {/* MOBILE 2-PAGE VIEW (< lg, swipe disabled — use floating pill) */}
           <div
             ref={mobilePagerRef}
-            className={`lg:hidden flex items-start flex-1 w-full overflow-x-hidden scroll-smooth pb-24 md:pb-0 ${isPinLocked ? 'pointer-events-none select-none opacity-0' : ''
+            className={`lg:hidden flex items-start flex-1 w-full overflow-x-hidden pb-24 md:pb-0 ${isPinLocked ? 'pointer-events-none select-none opacity-0' : ''
               }`}
             style={{ scrollbarWidth: 'none' }}
           >
@@ -10490,8 +10498,8 @@ export default function App() {
                 setMobileNavSection('calendar');
                 goToMobilePage(2);
                 setTimeout(() => {
-                  mobileCalendarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }, 320);
+                  mobileCalendarRef.current?.scrollIntoView({ behavior: 'auto', block: 'start' });
+                }, 50);
               },
               renderIcon: () => <Calendar className="h-5 w-5" strokeWidth={2} />,
             },
