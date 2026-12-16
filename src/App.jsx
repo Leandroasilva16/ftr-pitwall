@@ -1235,9 +1235,20 @@ const CAR_SLOT_PRESETS = {
     defaultCarClass: 'LMP2',
     defaultCarId: 'oreca-07',
   },
+  'car-4': {
+    id: 'car-4',
+    defaultLabel: 'LANG',
+    color: 'purple',
+    dotClass: 'bg-purple-400',
+    ringClass: 'border-purple-500/70 bg-purple-500/15 text-purple-200',
+    badgeClass: 'border-purple-500/50 bg-purple-500/15 text-purple-300',
+    accentBorder: 'border-l-purple-400',
+    defaultCarClass: 'LMGT3',
+    defaultCarId: 'ferrari-296-lmgt3',
+  },
 };
 
-const ALL_CAR_SLOT_IDS = ['car-1', 'car-2', 'car-3'];
+const ALL_CAR_SLOT_IDS = ['car-1', 'car-2', 'car-3', 'car-4'];
 
 function createDefaultCarState(slotId = 'car-1', usePresetSamples = false) {
   const preset = CAR_SLOT_PRESETS[slotId] || CAR_SLOT_PRESETS['car-1'];
@@ -3176,6 +3187,7 @@ export default function App() {
   const [signupClassesDraft, setSignupClassesDraft] = useState(['Hypercar']);
   const [headerEventIdx, setHeaderEventIdx] = useState(0);
   const [expandedStintId, setExpandedStintId] = useState(null);
+  const [desktopExpandedStints, setDesktopExpandedStints] = useState({});
   const [stintMode, setStintMode] = useState('planning'); // 'planning' | 'race'
   const [confirmDialog, setConfirmDialog] = useState(null);
   const [tirePitModalRowId, setTirePitModalRowId] = useState(null);
@@ -3486,8 +3498,8 @@ export default function App() {
   };
 
   const handleAddCar = () => {
-    if (carOrder.length >= 3) {
-      showToast('Limite máximo de 3 carros simultâneos atingido.', 'warning');
+    if (carOrder.length >= 4) {
+      showToast('Limite máximo de 4 carros simultâneos atingido.', 'warning');
       return;
     }
     const nextSlot = ALL_CAR_SLOT_IDS.find((id) => !carOrder.includes(id));
@@ -4693,6 +4705,13 @@ export default function App() {
     setExpandedStintId((prev) => (prev === rowId ? null : rowId));
   };
 
+  const toggleDesktopStintCollapse = (rowId) => {
+    setDesktopExpandedStints((prev) => ({
+      ...prev,
+      [rowId]: !prev[rowId],
+    }));
+  };
+
   const handleGoToCalendar = () => {
     if (window.innerWidth < 1024) {
       prevMobilePageRef.current = mobilePage;
@@ -5133,15 +5152,24 @@ export default function App() {
   }, [isPinLocked, mobilePage, nextEvent?.id]);
 
   const calendarCard = (
-    <div className="rounded-xl border border-[#334155] bg-[#1e293b] p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Calendar className="h-4 w-4 text-[#eab308]" />
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-            Calendário LMU Q3/Q4 2026
-          </h2>
+    <div className="rounded-xl border border-slate-700/80 bg-gradient-to-b from-[#1e293b] to-[#0f172a]/90 p-4 shadow-xl">
+      <div className="mb-3.5 flex items-center justify-between gap-2 border-b border-slate-700/70 pb-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-500/40 bg-amber-500/15 shadow-[0_0_12px_rgba(234,179,8,0.2)]">
+            <Calendar className="h-4 w-4 text-[#eab308]" />
+          </div>
+          <div>
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-white">
+              Calendário LMU Q3/Q4 2026
+            </h2>
+            <p className="text-[10px] text-slate-400">
+              Clique em uma etapa para pré-cadastrar pilotos
+            </p>
+          </div>
         </div>
-        <span className="text-[10px] font-medium text-slate-400">Sáb & Dom</span>
+        <span className="rounded-full border border-slate-600/80 bg-[#0f172a]/80 px-2.5 py-0.5 text-[10px] font-semibold text-slate-300">
+          Sáb &amp; Dom
+        </span>
       </div>
 
       {nextEvent && (() => {
@@ -5153,35 +5181,42 @@ export default function App() {
             type="button"
             onClick={() => openCalendarEventModal(nextEvent)}
             title="Clique para pré-cadastrar piloto nesta etapa"
-            className="mb-3 w-full text-left rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 cursor-pointer transition-colors hover:bg-amber-500/20 active:scale-[0.99]"
+            className="mb-3.5 w-full text-left rounded-xl border border-amber-400/60 bg-gradient-to-br from-amber-500/20 via-[#1e293b] to-amber-600/10 p-3.5 shadow-[0_0_24px_rgba(234,179,8,0.16)] cursor-pointer transition-all hover:border-amber-400 hover:shadow-[0_0_28px_rgba(234,179,8,0.25)] active:scale-[0.99]"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#eab308]">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#facc15]">
                 <Sparkles className="h-3 w-3" />
                 <span>Próximo Evento</span>
               </div>
-              {nextSignups.length > 0 && (
-                <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 border border-emerald-500/40 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#22c55e]">
-                  <Users className="h-2.5 w-2.5" />
-                  ({String(nextSignups.length).padStart(2, '0')})
+              <div className="flex items-center gap-1.5">
+                {nextSignups.length > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 px-2 py-0.5 font-mono text-[10px] font-bold text-[#4ade80]">
+                    <Users className="h-2.5 w-2.5" />
+                    {String(nextSignups.length).padStart(2, '0')}
+                  </span>
+                )}
+                <span className="rounded-md bg-[#0f172a]/80 border border-amber-500/30 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+                  {nextEvent.dates}
                 </span>
-              )}
+              </div>
             </div>
-            <div className="mt-1 flex items-center gap-1.5 text-sm font-bold text-white">
-              <span className="text-base leading-none">{nextFlag}</span>
-              <span>
-                {nextEvent.track}
-                {nextSignups.length > 0 ? ` (${String(nextSignups.length).padStart(2, '0')})` : ''} — {nextEvent.dates}
+            <div className="mt-2 flex items-center gap-2 text-base font-extrabold text-white">
+              <span className="text-lg leading-none">{nextFlag}</span>
+              <span className="truncate">{nextEvent.track}</span>
+            </div>
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-amber-200/90 truncate">
+                {nextEvent.classes}
               </span>
-            </div>
-            <div className="text-[11px] text-amber-200/80">
-              {nextEvent.classes}
+              <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                Inscrever →
+              </span>
             </div>
           </button>
         );
       })()}
 
-      <div className="calendar-events-scroll max-h-[58dvh] lg:max-h-[420px] space-y-1.5 overflow-y-auto pr-1">
+      <div className="calendar-events-scroll max-h-[58dvh] lg:max-h-[440px] space-y-2 overflow-y-auto pr-1">
         {calendarEvents.map((ev) => {
           const signups = eventSignups[ev.id] || [];
           const evFlag =
@@ -5198,25 +5233,38 @@ export default function App() {
                   ? 'Etapa já encerrada'
                   : 'Clique para pré-cadastrar piloto nesta etapa'
               }
-              className={`w-full text-left flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${ev.status === 'next'
-                ? 'bg-amber-500/15 border border-amber-500/30 text-amber-200 font-semibold hover:bg-amber-500/25 cursor-pointer'
+              className={`w-full text-left flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-all ${ev.status === 'next'
+                ? 'bg-amber-500/15 border-amber-400/50 text-amber-100 font-semibold hover:bg-amber-500/25 shadow-[0_0_12px_rgba(234,179,8,0.1)] cursor-pointer'
                 : ev.status === 'past'
-                  ? 'text-slate-500 line-through opacity-60 cursor-not-allowed'
-                  : 'text-slate-300 bg-[#0f172a]/50 hover:bg-[#0f172a] cursor-pointer'
+                  ? 'border-slate-800/60 bg-[#0f172a]/30 text-slate-500 line-through opacity-55 cursor-not-allowed'
+                  : 'border-slate-700/60 text-slate-200 bg-[#0f172a]/70 hover:border-slate-500/70 hover:bg-[#0f172a] cursor-pointer'
                 }`}
             >
-              <span className="flex items-center gap-1.5 truncate flex-1 min-w-0">
-                <span className="shrink-0 text-sm leading-none">{evFlag}</span>
-                <span className="truncate">
-                  {ev.track}
-                  {signups.length > 0 && (
-                    <span className="ml-1 font-mono text-[11px] font-bold text-[#22c55e]">
-                      ({String(signups.length).padStart(2, '0')})
+              <span className="flex items-center gap-2 truncate flex-1 min-w-0">
+                <span className="shrink-0 text-base leading-none">{evFlag}</span>
+                <span className="flex flex-col min-w-0">
+                  <span className="flex items-center gap-1.5 truncate font-semibold">
+                    <span className="truncate">{ev.track}</span>
+                    {signups.length > 0 && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#4ade80]">
+                        <Users className="h-2.5 w-2.5" />
+                        {String(signups.length).padStart(2, '0')}
+                      </span>
+                    )}
+                  </span>
+                  {ev.classes && (
+                    <span className="truncate text-[10px] font-normal text-slate-400">
+                      {ev.classes}
                     </span>
                   )}
                 </span>
               </span>
-              <span className="shrink-0 font-mono text-[11px]">{ev.dates}</span>
+              <span className={`shrink-0 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${ev.status === 'next'
+                ? 'border-amber-400/40 bg-amber-500/20 text-amber-200'
+                : 'border-slate-700/80 bg-[#1e293b]/80 text-slate-300'
+                }`}>
+                {ev.dates}
+              </span>
             </button>
           );
         })}
@@ -5344,13 +5392,15 @@ export default function App() {
               <div className="relative">
                 <button
                   type="button"
+                  aria-expanded={roomModalOpen}
+                  aria-haspopup="dialog"
                   onClick={() => {
                     setPinDraft(roomPin);
                     setRoomModalOpen((prev) => !prev);
                   }}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1 sm:px-3 text-center transition-colors cursor-pointer ${syncStatus === 'live'
-                    ? 'border-emerald-500/45 bg-[#0b1f17] text-[#22c55e] hover:bg-[#0f291e]'
-                    : 'border-amber-500/45 bg-[#1a1608] text-amber-200 hover:bg-[#241e0a]'
+                  className={`inline-flex items-center justify-center gap-1.5 sm:gap-2.5 rounded-xl border px-2.5 py-1 sm:px-4 sm:py-2 text-center transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400/70 cursor-pointer ${syncStatus === 'live'
+                    ? 'border-emerald-500/50 bg-[#0b1f17] text-[#22c55e] hover:bg-[#0f291e]'
+                    : 'border-amber-500/50 bg-[#1a1608] text-amber-200 hover:bg-[#241e0a]'
                     }`}
                   title={
                     syncStatus === 'live'
@@ -5359,18 +5409,18 @@ export default function App() {
                   }
                 >
                   <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${syncStatus === 'live'
+                    className={`h-2 w-2 sm:h-2.5 sm:w-2.5 shrink-0 rounded-full ${syncStatus === 'live'
                       ? 'bg-[#22c55e] animate-pulse'
                       : 'bg-[#eab308]'
                       }`}
                   />
-                  <span className="flex flex-col items-center leading-tight">
-                    <span className="whitespace-nowrap text-[9px] font-bold uppercase tracking-wider opacity-95">
+                  <span className="flex flex-col items-start leading-tight">
+                    <span className="whitespace-nowrap text-[9px] sm:text-[11px] font-bold uppercase tracking-wider opacity-95">
                       {syncStatus === 'live'
                         ? `Ao Vivo (${String(livePeersCount).padStart(2, '0')})`
                         : 'Modo Local'}
                     </span>
-                    <span className="font-mono text-[10px] font-extrabold text-white">
+                    <span className="font-mono text-[10px] sm:text-sm font-extrabold text-white">
                       {roomPin || 'Conectar'}
                     </span>
                   </span>
@@ -5383,31 +5433,40 @@ export default function App() {
                       if (e.target === e.currentTarget) setRoomModalOpen(false);
                     }}
                   >
-                    <div className="w-full max-w-xs sm:w-72 rounded-xl border border-[#334155] bg-[#0f172a] p-4 shadow-2xl">
-                      <div className="mb-2 flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-200">
+                    <div
+                      role="dialog"
+                      aria-label="Configurar Sala Ao Vivo"
+                      className="w-full max-w-xs sm:w-80 rounded-2xl border border-[#334155] bg-[#0f172a] p-5 shadow-2xl"
+                    >
+                      <div className="mb-3 flex items-center justify-between">
+                        <span className="text-sm font-bold uppercase tracking-wider text-slate-100">
                           Sala Ao Vivo (PIN)
                         </span>
                         <button
                           type="button"
+                          aria-label="Fechar janela da sala"
                           onClick={() => setRoomModalOpen(false)}
-                          className="text-slate-400 hover:text-white cursor-pointer"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/70 cursor-pointer"
                         >
                           <X className="h-4 w-4" />
                         </button>
                       </div>
 
-                      <form onSubmit={handleConnectLiveRoom} className="space-y-2.5">
+                      <form onSubmit={handleConnectLiveRoom} className="space-y-3">
                         <div>
-                          <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-400">
+                          <label
+                            htmlFor="room-pin-input"
+                            className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-300"
+                          >
                             PIN da Equipe
                           </label>
                           <input
+                            id="room-pin-input"
                             type="text"
                             value={pinDraft}
                             onChange={(e) => setPinDraft(e.target.value.toUpperCase())}
                             placeholder="Digite o PIN..."
-                            className="w-full rounded-lg border border-[#334155] bg-[#1e293b] px-2.5 py-1.5 text-xs font-mono font-bold uppercase text-white focus:border-[#eab308] focus:outline-none"
+                            className="w-full rounded-xl border border-[#334155] bg-[#1e293b] px-3 py-2.5 text-sm font-mono font-bold uppercase text-white focus:border-[#eab308] focus:outline-none focus:ring-2 focus:ring-amber-400/40"
                           />
                         </div>
 
@@ -5419,10 +5478,10 @@ export default function App() {
                           </p>
                         )}
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 pt-1">
                           <button
                             type="submit"
-                            className="flex-1 rounded-lg bg-[#eab308] px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors cursor-pointer"
+                            className="flex-1 rounded-xl bg-[#eab308] px-3.5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-amber-400 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-300 cursor-pointer"
                           >
                             {liveRoomEnabled ? 'Atualizar Sala' : 'Conectar Sala'}
                           </button>
@@ -5652,9 +5711,9 @@ export default function App() {
             </div>
           </div>
 
-          {/* TEAM MULTI-CAR SELECTOR BAR */}
+          {/* TEAM MULTI-CAR SELECTOR BAR (Mobile / Tablet only; Desktop uses compact bar above Pill) */}
           <div
-            className={`border-t border-[#334155]/80 bg-[#0b1120]/90 ${mobilePage === 0 && mobileParamsOpen ? 'block' : 'hidden md:block'
+            className={`border-t border-[#334155]/80 bg-[#0b1120]/90 ${mobilePage === 0 && mobileParamsOpen ? 'block lg:hidden' : 'hidden md:block lg:hidden'
               } ${isPinLocked ? 'opacity-40 pointer-events-none' : ''}`}
           >
             <div className="mx-auto flex w-full flex-wrap items-center gap-2 px-3 py-1.5 sm:px-4">
@@ -5717,12 +5776,12 @@ export default function App() {
                   );
                 })}
 
-                {carOrder.length < 3 && (
+                {carOrder.length < 4 && (
                   <button
                     type="button"
                     onClick={handleAddCar}
                     className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-dashed border-[#334155] bg-[#0f172a]/70 px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:border-amber-500/60 hover:text-amber-300 transition-colors cursor-pointer"
-                    title="Adicionar mais um carro da equipe (máximo 3)"
+                    title="Adicionar mais um carro da equipe (máximo 4)"
                   >
                     <Plus className="h-3.5 w-3.5 shrink-0" />
                     <span>Adicionar Carro</span>
@@ -6761,7 +6820,7 @@ export default function App() {
                               <div className="flex items-center gap-1.5 min-w-0 text-[10px] overflow-hidden">
                                 <Wrench className={`h-3 w-3 shrink-0 ${stintMode === 'planning' ? 'text-indigo-300' : 'text-[#eab308]'}`} />
                                 <span className={`font-bold whitespace-nowrap ${stintMode === 'planning' ? 'text-indigo-300' : 'text-[#eab308]'}`}>
-                                  P{String(row.stintNum).padStart(2, '0')}→{String((row.stintNum || 0) + 1).padStart(2, '0')}
+                                  Pit Stop {String(row.stintNum).padStart(2, '0')}
                                 </span>
                                 <span className="font-mono font-bold text-emerald-300 truncate">
                                   {row.mfdTargetLabel}
@@ -7171,19 +7230,80 @@ export default function App() {
             className={`hidden lg:flex w-full flex-1 flex-row gap-4 px-3 py-4 xl:px-4 ${isPinLocked ? 'pointer-events-none select-none opacity-0' : ''
               }`}
           >
-            {/* LEFT SIDEBAR: DESKTOP PILL + ACTIVE PANEL */}
-            <aside className="w-full shrink-0 space-y-3 lg:w-[340px] xl:w-[360px]">
-              {/* DESKTOP PILL NAVIGATION BAR (between header and sidebar content) */}
+            {/* LEFT SIDEBAR: DESKTOP CARS + PILL + ACTIVE PANEL */}
+            <aside className="w-full shrink-0 space-y-2.5 lg:w-[340px] xl:w-[360px]">
+              {/* COMPACT 1-LINE TEAM MULTI-CAR SELECTOR (up to 4 cars) */}
+              <div className="flex w-full items-center gap-1 flex-nowrap">
+                {carOrder.map((slotId, idx) => {
+                  const car = cars[slotId];
+                  if (!car) return null;
+                  const preset = CAR_SLOT_PRESETS[slotId] || CAR_SLOT_PRESETS['car-1'];
+                  const carModel =
+                    LMU_CARS.find((c) => c.id === car.carParams?.carId) ||
+                    LMU_CARS.find((c) => c.classId === car.carParams?.carClass) ||
+                    LMU_CARS[0];
+                  const isActive = slotId === activeCar.id;
+                  return (
+                    <div
+                      key={`desk-car-${slotId}`}
+                      className={`flex flex-1 min-w-0 items-center justify-between rounded-lg border transition-all ${
+                        isActive
+                          ? `${preset.ringClass} shadow-sm`
+                          : 'border-[#334155] bg-[#1e293b]/70 text-slate-300 hover:border-slate-500 hover:text-white'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setActiveCarId(slotId)}
+                        className="flex flex-1 min-w-0 items-center justify-center gap-1 px-1.5 py-1.5 cursor-pointer"
+                        title={`Selecionar Carro #${idx + 1}: ${car.label} (${carModel.name})`}
+                      >
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${preset.dotClass}`} />
+                        <ManufacturerLogo brand={carModel.brand} size={14} />
+                        <span className="truncate text-[10.5px] font-extrabold tracking-tight">
+                          {car.label || `#${idx + 1}`}
+                        </span>
+                      </button>
+                      {carOrder.length > 1 && slotId !== 'car-1' && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveCar(slotId);
+                          }}
+                          title={`Remover ${car.label}`}
+                          className="mr-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-red-500/20 hover:text-red-300 cursor-pointer"
+                        >
+                          <X className="h-2.5 w-2.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+                {carOrder.length < 4 && (
+                  <button
+                    type="button"
+                    onClick={handleAddCar}
+                    title="Adicionar mais um carro da equipe (máximo 4)"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-dashed border-[#334155] bg-[#0f172a]/70 px-2 py-1.5 text-[11px] font-bold text-slate-300 hover:border-amber-500/60 hover:text-amber-300 transition-colors cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5 shrink-0" />
+                    {carOrder.length === 1 && <span>Carro</span>}
+                  </button>
+                )}
+              </div>
+
+              {/* DESKTOP PILL NAVIGATION BAR (between cars and sidebar content) */}
               <nav
                 aria-label="Navegação lateral desktop"
-                className="flex w-full items-center justify-between rounded-full border border-slate-500/70 bg-slate-800/95 px-2.5 py-1.5 backdrop-blur-xl ring-1 ring-white/10 shadow-[0_8px_24px_rgba(0,0,0,0.75),0_0_16px_rgba(234,179,8,0.1)]"
+                className="flex w-full items-center justify-between gap-1 rounded-full border border-amber-400/50 bg-gradient-to-b from-slate-800 via-[#151e2e] to-[#0f172a] p-1.5 backdrop-blur-xl ring-1 ring-amber-400/20 shadow-[0_10px_28px_rgba(0,0,0,0.85),0_0_22px_rgba(234,179,8,0.18)]"
               >
                 {[
                   {
                     id: 'params',
                     label: 'Parâmetros de Corrida',
                     shortLabel: 'Ajustes',
-                    renderIcon: () => <SlidersHorizontal className="h-4 w-4" strokeWidth={2} />,
+                    renderIcon: () => <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={2.2} />,
                   },
                   {
                     id: 'tires',
@@ -7193,10 +7313,10 @@ export default function App() {
                     renderIcon: () => (
                       <svg
                         viewBox="0 0 24 24"
-                        className="h-4 w-4"
+                        className="h-[18px] w-[18px]"
                         fill="none"
                         stroke="currentColor"
-                        strokeWidth={2}
+                        strokeWidth={2.2}
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       >
@@ -7211,7 +7331,7 @@ export default function App() {
                     id: 'calendar',
                     label: 'Calendário',
                     shortLabel: 'Agenda',
-                    renderIcon: () => <Calendar className="h-4 w-4" strokeWidth={2} />,
+                    renderIcon: () => <Calendar className="h-[18px] w-[18px]" strokeWidth={2.2} />,
                   },
                   {
                     id: 'ranking',
@@ -7220,17 +7340,17 @@ export default function App() {
                     renderIcon: () => (
                       <svg
                         viewBox="0 0 24 24"
-                        className="h-4 w-4"
+                        className="h-[18px] w-[18px]"
                         fill="none"
                         stroke="currentColor"
-                        strokeWidth={2}
+                        strokeWidth={2.2}
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       >
                         <rect x="3" y="13" width="5" height="7" rx="0.8" />
                         <rect x="9.5" y="7" width="5" height="13" rx="0.8" />
                         <rect x="16" y="15" width="5" height="5" rx="0.8" />
-                        <path d="M12 10v3" strokeWidth={1.6} />
+                        <path d="M12 10v3" strokeWidth={1.8} />
                       </svg>
                     ),
                   },
@@ -7238,7 +7358,7 @@ export default function App() {
                     id: 'endurances',
                     label: 'Histórico de Endurances',
                     shortLabel: 'Histórico',
-                    renderIcon: () => <Trophy className="h-4 w-4" strokeWidth={2} />,
+                    renderIcon: () => <Trophy className="h-[18px] w-[18px]" strokeWidth={2.2} />,
                   },
                 ].map((item) => {
                   const active = desktopSidebarTab === item.id;
@@ -7249,27 +7369,27 @@ export default function App() {
                       aria-label={item.label}
                       aria-current={active ? 'page' : undefined}
                       onClick={() => setDesktopSidebarTab(item.id)}
-                      className={`relative flex min-h-[40px] min-w-[52px] flex-col items-center justify-center rounded-full px-1.5 transition-all duration-200 active:scale-95 cursor-pointer ${
+                      className={`relative flex flex-1 min-h-[44px] flex-col items-center justify-center rounded-full px-1.5 py-1 transition-all duration-200 active:scale-95 cursor-pointer ${
                         active
-                          ? 'text-[#eab308] drop-shadow-[0_0_10px_rgba(234,179,8,0.65)]'
-                          : 'text-[#94a3b8] hover:text-slate-200'
+                          ? 'border border-amber-400/65 bg-gradient-to-b from-amber-400/25 to-amber-500/10 text-[#fde047] shadow-[0_0_16px_rgba(234,179,8,0.35)]'
+                          : 'border border-transparent text-slate-300 hover:bg-slate-700/45 hover:text-white'
                       }`}
                     >
                       <span className="relative inline-flex items-center justify-center">
                         {item.renderIcon()}
                         {item.badge !== undefined && (
-                          <span className="absolute -right-2.5 -top-1.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-[#22c55e] px-1 font-mono text-[8.5px] font-extrabold tabular-nums text-slate-950 shadow">
+                          <span className="absolute -right-3 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#22c55e] px-1 font-mono text-[9px] font-extrabold tabular-nums text-slate-950 shadow-[0_0_8px_rgba(34,197,94,0.65)]">
                             {item.badge}
                           </span>
                         )}
                       </span>
-                      <span className="mt-0.5 text-[9px] font-bold leading-none tracking-tight">
+                      <span className="mt-1 text-[10px] font-extrabold leading-none tracking-tight">
                         {item.shortLabel}
                       </span>
                       <span
                         className={`mt-0.5 h-1 w-1 rounded-full transition-all duration-200 ${
                           active
-                            ? 'bg-[#eab308] opacity-100 shadow-[0_0_6px_rgba(234,179,8,0.9)]'
+                            ? 'bg-[#fde047] opacity-100 shadow-[0_0_8px_rgba(250,204,21,0.95)]'
                             : 'opacity-0'
                         }`}
                       />
@@ -7504,48 +7624,6 @@ export default function App() {
                             </button>
                           </div>
                         </div>
-                        {/* Modo de Combustível dentro de Energia e Combustível */}
-                        <div className="col-span-2 rounded-lg border border-amber-500/35 bg-[#0f172a]/85 p-2.5 space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <Zap className="h-3.5 w-3.5 text-[#eab308]" />
-                              <span className="text-[11px] font-bold uppercase tracking-wider text-[#eab308]">
-                                Modo de Combustível
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setFuelInfoModalOpen(true)}
-                              title="Ver detalhes de Fuel Ratio, Autonomia e Meta"
-                              aria-label="Ver detalhes de Fuel Ratio e Autonomia"
-                              className="flex h-5 w-5 items-center justify-center rounded-full border border-slate-500/70 bg-slate-800 text-[11px] font-bold text-slate-200 hover:border-[#eab308] hover:text-[#eab308] transition-colors cursor-pointer"
-                            >
-                              ?
-                            </button>
-                          </div>
-                          <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[#334155] bg-[#020617] p-1 text-[11px] font-bold">
-                            <button
-                              type="button"
-                              onClick={() => toggleTankMaximizer(false)}
-                              className={`rounded-md px-2 py-1.5 transition-all cursor-pointer ${!fuelSaveInsights.isMaximizerActive
-                                ? 'bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 text-white font-extrabold shadow-[0_0_12px_rgba(239,68,68,0.85)] border border-orange-300/60 animate-pulse'
-                                : 'text-red-400/75 hover:text-red-300'
-                                }`}
-                            >
-                              🔥 Agressivo
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => toggleTankMaximizer(true)}
-                              className={`rounded-md px-2 py-1.5 transition-all cursor-pointer ${fuelSaveInsights.isMaximizerActive
-                                ? 'bg-gradient-to-r from-emerald-600 via-green-500 to-lime-500 text-slate-950 font-extrabold shadow-[0_0_10px_rgba(34,197,94,0.7)] border border-lime-300/60'
-                                : 'text-emerald-400/75 hover:text-emerald-300'
-                                }`}
-                            >
-                              🌿 Econômico
-                            </button>
-                          </div>
-                        </div>
                       </div>
                     )}
                   </div>
@@ -7662,48 +7740,6 @@ export default function App() {
                             onCommit={(val) => handleParamChange('qualyDurationMin', val)}
                             className="w-full rounded-lg border border-[#334155] bg-[#0f172a] px-2.5 py-2 text-sm font-mono tabular-nums text-slate-100 focus:border-[#eab308] focus:outline-none"
                           />
-                        </div>
-                        {/* Modo de Combustível dentro de Energia e Combustível */}
-                        <div className="col-span-2 rounded-lg border border-amber-500/35 bg-[#0f172a]/85 p-2.5 space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <Zap className="h-3.5 w-3.5 text-[#eab308]" />
-                              <span className="text-[11px] font-bold uppercase tracking-wider text-[#eab308]">
-                                Modo de Combustível
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setFuelInfoModalOpen(true)}
-                              title="Ver detalhes de Fuel Ratio, Autonomia e Meta"
-                              aria-label="Ver detalhes de Fuel Ratio e Autonomia"
-                              className="flex h-5 w-5 items-center justify-center rounded-full border border-slate-500/70 bg-slate-800 text-[11px] font-bold text-slate-200 hover:border-[#eab308] hover:text-[#eab308] transition-colors cursor-pointer"
-                            >
-                              ?
-                            </button>
-                          </div>
-                          <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[#334155] bg-[#020617] p-1 text-[11px] font-bold">
-                            <button
-                              type="button"
-                              onClick={() => toggleTankMaximizer(false)}
-                              className={`rounded-md px-2 py-1.5 transition-all cursor-pointer ${!fuelSaveInsights.isMaximizerActive
-                                ? 'bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 text-white font-extrabold shadow-[0_0_12px_rgba(239,68,68,0.85)] border border-orange-300/60 animate-pulse'
-                                : 'text-red-400/75 hover:text-red-300'
-                                }`}
-                            >
-                              🔥 Agressivo
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => toggleTankMaximizer(true)}
-                              className={`rounded-md px-2 py-1.5 transition-all cursor-pointer ${fuelSaveInsights.isMaximizerActive
-                                ? 'bg-gradient-to-r from-emerald-600 via-green-500 to-lime-500 text-slate-950 font-extrabold shadow-[0_0_10px_rgba(34,197,94,0.7)] border border-lime-300/60'
-                                : 'text-emerald-400/75 hover:text-emerald-300'
-                                }`}
-                            >
-                              🌿 Econômico
-                            </button>
-                          </div>
                         </div>
                       </div>
                     )}
@@ -7983,48 +8019,6 @@ export default function App() {
                             </div>
                           </div>
                         </div>
-                        {/* Modo de Combustível dentro de Energia e Combustível */}
-                        <div className="col-span-2 rounded-lg border border-amber-500/35 bg-[#0f172a]/85 p-2.5 space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <Zap className="h-3.5 w-3.5 text-[#eab308]" />
-                              <span className="text-[11px] font-bold uppercase tracking-wider text-[#eab308]">
-                                Modo de Combustível
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setFuelInfoModalOpen(true)}
-                              title="Ver detalhes de Fuel Ratio, Autonomia e Meta"
-                              aria-label="Ver detalhes de Fuel Ratio e Autonomia"
-                              className="flex h-5 w-5 items-center justify-center rounded-full border border-slate-500/70 bg-slate-800 text-[11px] font-bold text-slate-200 hover:border-[#eab308] hover:text-[#eab308] transition-colors cursor-pointer"
-                            >
-                              ?
-                            </button>
-                          </div>
-                          <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[#334155] bg-[#020617] p-1 text-[11px] font-bold">
-                            <button
-                              type="button"
-                              onClick={() => toggleTankMaximizer(false)}
-                              className={`rounded-md px-2 py-1.5 transition-all cursor-pointer ${!fuelSaveInsights.isMaximizerActive
-                                ? 'bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 text-white font-extrabold shadow-[0_0_12px_rgba(239,68,68,0.85)] border border-orange-300/60 animate-pulse'
-                                : 'text-red-400/75 hover:text-red-300'
-                                }`}
-                            >
-                              🔥 Agressivo
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => toggleTankMaximizer(true)}
-                              className={`rounded-md px-2 py-1.5 transition-all cursor-pointer ${fuelSaveInsights.isMaximizerActive
-                                ? 'bg-gradient-to-r from-emerald-600 via-green-500 to-lime-500 text-slate-950 font-extrabold shadow-[0_0_10px_rgba(34,197,94,0.7)] border border-lime-300/60'
-                                : 'text-emerald-400/75 hover:text-emerald-300'
-                                }`}
-                            >
-                              🌿 Econômico
-                            </button>
-                          </div>
-                        </div>
                       </div>
                     )}
                   </div>
@@ -8045,18 +8039,32 @@ export default function App() {
 
               {/* 2. PNEUS (GERENCIADOR DE PNEUS) */}
               {desktopSidebarTab === 'tires' && (
-                <div className="rounded-xl border border-[#334155] bg-[#1e293b] p-4 space-y-3">
-                  <div className="flex items-center gap-2 border-b border-[#334155] pb-2.5">
-                    <Disc className="h-4 w-4 text-[#22c55e]" />
-                    <div>
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                        Gerenciador de Pneus
-                      </h2>
-                      <p className="text-[10px] text-slate-400">
-                        Melhores opções para reaproveitar
-                      </p>
+                <div className="rounded-xl border border-slate-700/80 bg-gradient-to-b from-[#1e293b] to-[#0f172a]/90 p-4 shadow-xl space-y-3.5">
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-700/70 pb-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/15 shadow-[0_0_12px_rgba(34,197,94,0.2)]">
+                        <Disc className="h-4 w-4 text-[#22c55e]" />
+                      </div>
+                      <div>
+                        <h2 className="text-xs font-extrabold uppercase tracking-wider text-white">
+                          Gerenciador de Pneus
+                        </h2>
+                        <p className="text-[10px] text-slate-400">
+                          Melhores opções para reaproveitar
+                        </p>
+                      </div>
                     </div>
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                        usedTiresCount > availableTiresNum
+                          ? 'border-red-500/50 bg-red-500/15 text-red-400'
+                          : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      }`}
+                    >
+                      {usedTiresCount}/{availableTiresNum}
+                    </span>
                   </div>
+
                   <div className="space-y-2.5">
                     {TIRE_CORNERS.map(({ key, label }) => {
                       const rec = tireRecommendations[key];
@@ -8067,27 +8075,58 @@ export default function App() {
                           type="button"
                           key={`desk-side-tire-${key}`}
                           onClick={() => setSelectedTireCornerModal(key)}
-                          className="w-full text-left rounded-lg border border-[#334155] bg-[#0f172a]/90 p-3 hover:border-emerald-500/50 transition-colors cursor-pointer"
+                          className="group w-full text-left rounded-xl border border-slate-700/80 bg-[#0f172a]/90 p-3.5 hover:border-emerald-400/60 hover:bg-[#0f172a] hover:shadow-[0_0_16px_rgba(34,197,94,0.12)] transition-all cursor-pointer"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-slate-200">
-                              {key} <span className="font-normal text-slate-400">({label})</span>
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="rounded-md border border-slate-600/80 bg-[#1e293b] px-2 py-0.5 font-mono text-xs font-extrabold text-white">
+                                {key}
+                              </span>
+                              <span className="text-xs font-medium text-slate-300">
+                                {label}
+                              </span>
+                            </div>
                             {best ? (
-                              <span className={`font-mono text-base font-extrabold tabular-nums ${getTireTextColor(best.pct)}`}>
-                                {best.pct}%
+                              <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-[#4ade80]">
+                                Sugerido
                               </span>
                             ) : (
                               <span className="text-[11px] text-slate-500">Sem dados</span>
                             )}
                           </div>
+
                           {best && (
-                            <div className="mt-1.5 flex items-center justify-between text-[11px] font-mono text-slate-300">
-                              <span className="font-bold text-amber-300">{best.tireId} ({best.sourceLabel})</span>
-                              {second && (
-                                <span className="text-slate-400">2ª: {second.pct}% ({second.tireId})</span>
-                              )}
-                            </div>
+                            <>
+                              <div className="mt-2.5 flex items-baseline justify-between gap-2">
+                                <span className={`font-mono text-2xl font-black tabular-nums ${getTireTextColor(best.pct)}`}>
+                                  {best.pct}%
+                                </span>
+                                <div className="text-right font-mono text-xs">
+                                  <span className="font-bold text-amber-300">{best.tireId}</span>
+                                  <span className="ml-1.5 text-slate-400">({best.sourceLabel})</span>
+                                </div>
+                              </div>
+
+                              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-300 ${getTireBarColor(best.pct)}`}
+                                  style={{ width: `${Math.max(4, Math.min(100, best.pct))}%` }}
+                                />
+                              </div>
+
+                              <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-800/90 pt-2 text-[11px]">
+                                {second ? (
+                                  <span className="font-mono text-slate-400">
+                                    2ª opção: <span className="font-semibold text-slate-200">{second.pct}%</span> ({second.tireId} · {second.sourceLabel})
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-500">Sem 2ª opção</span>
+                                )}
+                                <span className="shrink-0 text-[10px] font-semibold text-emerald-400/90 group-hover:text-emerald-300">
+                                  Detalhes →
+                                </span>
+                              </div>
+                            </>
                           )}
                         </button>
                       );
@@ -8284,106 +8323,139 @@ export default function App() {
             {/* RIGHT MAIN AREA: STINTS TABLE & TIRE MANAGER */}
             <section className="flex-1 min-w-0 space-y-3">
               {/* ULTRA-COMPACT MINIMALIST SUMMARY STRIP (Desktop / Tablet) */}
-              <div className="hidden sm:flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-lg border border-[#334155] bg-[#1e293b]/75 px-3.5 py-1.5 text-[11px]">
+              <div className="hidden sm:flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-[#334155] bg-[#1e293b]/75 px-3.5 py-1.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setCircuitModalOpen(true)}
+                  title="Alterar circuito"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#334155] bg-[#0f172a]/80 px-2.5 py-0.5 hover:border-amber-500/60 transition-colors cursor-pointer"
+                >
+                  <CircuitTrackSvg svgPath={selectedCircuit.svgPath} className="h-4 w-7 shrink-0 text-[#38bdf8]" />
+                  <span className="text-xs font-bold text-slate-100">
+                    {selectedCircuit.flag} {selectedCircuit.shortName}
+                  </span>
+                </button>
+                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
                 <div className="flex items-center gap-1.5">
-                  <span className="text-slate-400">Stints</span>
-                  <span className="font-mono font-extrabold tabular-nums text-white">{raceStintCount}</span>
+                  <Flag className="h-3.5 w-3.5 shrink-0 text-[#eab308]" />
+                  <span className="text-slate-300">Stints</span>
+                  <span className="font-mono text-sm font-extrabold tabular-nums text-white">{raceStintCount}</span>
                 </div>
-                <span className="hidden md:inline-block h-3 w-px bg-[#334155]" />
+                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
                 <div className="flex items-center gap-1.5">
-                  <span className="text-slate-400">Voltas</span>
-                  <span className="font-mono font-extrabold tabular-nums text-[#22c55e]">{totalEstimatedLaps}</span>
+                  <Gauge className="h-3.5 w-3.5 shrink-0 text-[#22c55e]" />
+                  <span className="text-slate-300">Voltas</span>
+                  <span className="font-mono text-sm font-extrabold tabular-nums text-[#22c55e]">{totalEstimatedLaps}</span>
                 </div>
-                <span className="hidden md:inline-block h-3 w-px bg-[#334155]" />
+                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
                 <div className="flex items-center gap-1.5">
-                  <span className="text-slate-400">Horário</span>
-                  <span className="font-mono font-bold tabular-nums text-white">
+                  <Clock className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                  <span className="text-slate-300">Horário</span>
+                  <span className="font-mono text-sm font-bold tabular-nums text-white">
                     {raceStints[0] ? formatMinutesToHHMM(raceStints[0].startMin) : '--:--'} →{' '}
                     {raceStints[raceStints.length - 1]
                       ? formatMinutesToHHMM(raceStints[raceStints.length - 1].endMin)
                       : '--:--'}
                   </span>
                 </div>
-                <span className="hidden md:inline-block h-3 w-px bg-[#334155]" />
-                <div className="flex items-center gap-1.5">
-                  <span className="text-slate-400">Pilotos</span>
-                  <span className="inline-flex items-center gap-1 font-mono font-extrabold tabular-nums text-[#eab308]">
-                    <Users className="h-3 w-3" />
-                    {new Set(raceStints.map((s) => s.driver).filter((d) => d && d !== 'ND')).size}
-                  </span>
+                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {raceDriverStats.length > 0 ? (
+                    raceDriverStats.map((d) => {
+                      const firstName = d.driver.split(' ')[0];
+                      return (
+                        <div
+                          key={`desk-strip-drv-${d.driver}`}
+                          title={`${d.driver}: ${d.laps} voltas`}
+                          className="inline-flex items-center gap-1 rounded-md border border-[#334155] bg-[#0f172a]/90 px-1.5 py-0.5"
+                        >
+                          <DriverAvatar90s driver={d.driver} size={18} />
+                          <span className="text-[11px] font-bold text-slate-100">{firstName}</span>
+                          <span className="font-mono text-[11px] font-extrabold text-amber-300 tabular-nums">
+                            {d.laps}v
+                          </span>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-slate-400">
+                      <Users className="h-3.5 w-3.5 text-[#eab308]" />
+                      <span>0 pilotos</span>
+                    </span>
+                  )}
                 </div>
-                <span className="hidden md:inline-block h-3 w-px bg-[#334155]" />
+                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
                 <div
-                  className={`flex items-center gap-1.5 rounded px-1.5 py-0.5 ${
+                  className={`flex items-center gap-1.5 rounded px-2 py-0.5 ${
                     remainingTiresCount < 0 ? 'bg-red-500/15 border border-red-500/40' : ''
                   }`}
                 >
-                  <span className="text-slate-400">Pneus</span>
+                  <Disc
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      remainingTiresCount < 0 ? 'text-red-400' : 'text-[#22c55e]'
+                    }`}
+                  />
+                  <span className="text-slate-300">Pneus</span>
                   <span
-                    className={`font-mono font-extrabold tabular-nums ${
+                    className={`font-mono text-sm font-extrabold tabular-nums ${
                       remainingTiresCount < 0 ? 'text-red-400' : 'text-[#22c55e]'
                     }`}
                   >
                     {usedTiresCount}
-                    <span className="font-normal text-slate-400"> / {availableTiresNum}</span>
+                    <span className="text-xs font-normal text-slate-300"> / {availableTiresNum}</span>
                   </span>
                 </div>
+                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
+                <button
+                  type="button"
+                  onClick={() => setFuelInfoModalOpen(true)}
+                  title="Ver detalhes de Fuel Ratio e Autonomia"
+                  className="inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 hover:bg-slate-800/80 transition-colors cursor-pointer"
+                >
+                  <Fuel className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  <span className="text-slate-300">Fuel Ratio</span>
+                  <span className="font-mono text-sm font-extrabold tabular-nums text-amber-300">
+                    {telemetry.isElms ? `${params.tankCapacityL}L` : `${telemetry.fuelRatio.toFixed(2)} L/%`}
+                  </span>
+                </button>
               </div>
 
               {/* STINTS SCHEDULE PANEL */}
               <div className="rounded-xl border border-[#334155] bg-[#1e293b]">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-[#334155] bg-slate-800/80 px-4 py-3">
-                  <div className="flex items-center gap-2.5">
-                    <Clock className="h-4 w-4 text-[#eab308]" />
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                      Stints
-                    </h2>
-                    <div className="inline-flex items-center gap-1.5 rounded-md border border-[#334155] bg-[#0f172a]/70 px-2 py-0.5">
-                      <CircuitTrackSvg svgPath={selectedCircuit.svgPath} className="h-5 w-9 shrink-0 text-[#38bdf8]" />
-                      <span className="text-[11px] font-semibold text-slate-300">
-                        {selectedCircuit.flag} {selectedCircuit.shortName}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="hidden xl:inline text-[11px] text-slate-400">
-                      Clique nos badges de pneus (<span className="font-mono text-slate-200">FL/FR/RL/RR</span>) para editar
-                    </span>
-                  </div>
-                </div>
 
                 {/* DESKTOP TABLE (md+) */}
-                <div className="hidden md:block px-2 pb-2">
-                  <table className="w-full border-separate border-spacing-y-2 text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#334155] bg-[#0f172a]/70 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        <th className="px-3 py-2.5">Stint</th>
-                        <th className="px-2 py-2.5 text-center">Duração</th>
-                        <th className="px-2 py-2.5 text-center">Voltas</th>
-                        <th className="px-2 py-2.5 text-center">Piloto</th>
-                        <th className="px-2 py-2.5 text-center min-w-[212px]">Pneus Início</th>
-                        <th className="px-3 py-2.5 text-center min-w-[212px]">Pneus Fim</th>
-                        {stintMode === 'race' && <th className="w-4 p-0" title="Concluído" />}
-                      </tr>
-                    </thead>
+                <div className="hidden md:block rounded-xl bg-[#0f172a]/70 px-3 py-2">
+                  <table className="w-full border-separate border-spacing-y-3 text-left text-xs">
                     <tbody>
                       {enrichedSchedule.map((row) => {
-                        const isCollapsed = expandedStintId !== row.id;
+                        const isCollapsed = !desktopExpandedStints[row.id];
                         const nextStintLabel = `Stint ${String((row.stintNum || 0) + 1).padStart(2, '0')}`;
                         const isStintDone = stintMode === 'race' && Boolean(completedItems[row.id]);
                         const isPitDone = stintMode === 'race' && Boolean(completedItems[`pit_${row.stintNum}`]);
+                        const rowLeftBorderClass =
+                          stintMode === 'planning'
+                            ? row.type === 'fp'
+                              ? 'border-l-sky-400'
+                              : row.type === 'qualy'
+                                ? 'border-l-indigo-400'
+                                : 'border-l-cyan-400'
+                            : row.type === 'fp'
+                              ? 'border-l-sky-400'
+                              : row.type === 'qualy'
+                                ? 'border-l-[#eab308]'
+                                : 'border-l-[#22c55e]';
                         const rowAccentClass =
                           stintMode === 'planning'
                             ? row.type === 'fp'
-                              ? 'border-l-4 border-l-sky-400 bg-sky-950/20 hover:bg-sky-950/35'
+                              ? 'bg-[#17253a] hover:bg-[#1b2c45]'
                               : row.type === 'qualy'
-                                ? 'border-l-4 border-l-indigo-400 bg-indigo-950/25 hover:bg-indigo-950/40'
-                                : 'border-l-4 border-l-cyan-400 bg-cyan-950/20 hover:bg-cyan-950/35'
+                                ? 'bg-[#1d223d] hover:bg-[#23294a]'
+                                : 'bg-[#1a2938] hover:bg-[#1f3142]'
                             : row.type === 'fp'
-                              ? 'border-l-4 border-l-sky-400 bg-sky-950/20 hover:bg-sky-950/35'
+                              ? 'bg-[#17253a] hover:bg-[#1b2c45]'
                               : row.type === 'qualy'
-                                ? 'border-l-4 border-l-[#eab308] bg-amber-950/20 hover:bg-amber-950/35'
-                                : 'border-l-4 border-l-[#22c55e] bg-emerald-950/15 hover:bg-emerald-950/30';
+                                ? 'bg-[#26231a] hover:bg-[#2e2a1e]'
+                                : 'bg-[#182925] hover:bg-[#1d322c]';
                         const labelBadgeClass =
                           stintMode === 'planning'
                             ? row.type === 'fp'
@@ -8400,7 +8472,7 @@ export default function App() {
                           <React.Fragment key={row.id}>
                             {row.type === 'fp' ? (
                               <tr className={`transition-colors ${rowAccentClass}`}>
-                                <td colSpan={stintMode === 'race' ? 7 : 6} className="px-3 py-1.5">
+                                <td colSpan={stintMode === 'race' ? 7 : 6} className="rounded-xl border border-l-4 border-[#334155] border-l-sky-400 px-3 py-1.5">
                                   <div className="flex flex-wrap items-center gap-2 text-[11px]">
                                     <span className="inline-block w-5 shrink-0" aria-hidden="true" />
                                     <span className="inline-flex h-2 w-2 rounded-full bg-sky-400" />
@@ -8417,60 +8489,75 @@ export default function App() {
                                   </div>
                                 </td>
                               </tr>
-                            ) : false ? (
-                              <tr
-                                onClick={(e) => {
-                                  if (e.target.closest('input, select, button')) return;
-                                  toggleStintCollapse(row.id);
-                                }}
-                                className={`transition-colors cursor-pointer ${rowAccentClass}`}
-                              >
-                                <td colSpan={6} className="px-3 py-2">
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleStintCollapse(row.id)}
-                                        title="Expandir stint"
-                                        className="inline-flex items-center justify-center rounded-md transition-transform active:scale-95 cursor-pointer"
-                                      >
-                                        <DriverAvatar90s driver={row.driver} size={24} />
-                                      </button>
-                                      <span
-                                        className={`inline-flex h-2 w-2 rounded-full ${row.type === 'fp'
-                                          ? 'bg-sky-400'
-                                          : row.type === 'qualy'
-                                            ? 'bg-[#eab308]'
-                                            : 'bg-[#22c55e]'
-                                          }`}
-                                      />
-                                      <span className={`rounded border px-1.5 py-0.5 text-[11px] font-bold ${labelBadgeClass}`}>{row.label}</span>
-                                      <span className="font-mono tabular-nums text-[11px] text-slate-400">
-                                        {formatMinutesToHHMM(row.startMin)} - {formatMinutesToHHMM(row.endMin)}
-                                      </span>
-                                      <span className="text-slate-600">•</span>
-                                      <span className="font-mono text-[11px] text-slate-300">
-                                        {row.durationMin.toFixed(1)} min ({row.laps} v)
-                                      </span>
-                                      <span className="text-slate-600">•</span>
-                                      <span className="font-semibold text-amber-300">{row.driver}</span>
-                                    </div>
-                                    {row.type === 'race' && !row.isLastStint && (
-                                      <span className="font-mono text-[11px] text-amber-400/90">
-                                        {row.mfdTargetLabel} • Pit: {row.pitStationarySec.toFixed(1)}s (+{row.pitlaneLossSec}s)
-                                      </span>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
                             ) : (
                               <>
-                                <tr
-                                  style={isStintDone ? CHECKERED_BG_STYLE : undefined}
-                                  className={`transition-colors ${rowAccentClass} ${isStintDone ? 'opacity-85' : ''}`}
-                                >
+                                {isCollapsed ? (
+                                  <tr
+                                    onClick={(e) => {
+                                      if (e.target.closest('input, select, button')) return;
+                                      toggleDesktopStintCollapse(row.id);
+                                    }}
+                                    style={isStintDone ? CHECKERED_BG_STYLE : undefined}
+                                    className={`transition-colors cursor-pointer ${rowAccentClass} ${isStintDone ? 'opacity-85' : ''}`}
+                                  >
+                                    <td
+                                      colSpan={stintMode === 'race' ? 6 : 6}
+                                      className={`rounded-l-xl border-y border-l-4 border-y-[#334155]/90 ${rowLeftBorderClass} ${
+                                        stintMode === 'race' ? '' : 'rounded-r-xl border-r border-r-[#334155]/90'
+                                      } px-3 py-2`}
+                                    >
+                                      <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <div className="flex flex-wrap items-center gap-3 text-xs">
+                                          <DriverAvatar90s driver={row.driver} size={40} />
+                                          <span
+                                            className={`inline-flex h-2.5 w-2.5 rounded-full ${row.type === 'fp'
+                                              ? 'bg-sky-400'
+                                              : row.type === 'qualy'
+                                                ? 'bg-[#eab308]'
+                                                : 'bg-[#22c55e]'
+                                              }`}
+                                          />
+                                          <span className={`rounded border px-2 py-0.5 text-xs font-extrabold tracking-wide ${labelBadgeClass}`}>
+                                            {row.label}
+                                          </span>
+                                          <span className="font-mono tabular-nums text-sm font-extrabold text-white">
+                                            {formatMinutesToHHMM(row.startMin)} → {formatMinutesToHHMM(row.endMin)}
+                                          </span>
+                                          <span className="text-slate-600">•</span>
+                                          <span className="font-mono text-xs font-bold text-slate-200">
+                                            {row.durationMin.toFixed(1)} min ({row.laps}v)
+                                            {row.type === 'race' && row.startLap !== undefined && (
+                                              <span className="ml-1.5 text-amber-300">
+                                                V{row.startLap}–{row.endLap}
+                                              </span>
+                                            )}
+                                          </span>
+                                        </div>
+                                        <span className="text-xs font-bold text-amber-300">{row.driver}</span>
+                                      </div>
+                                    </td>
+                                    {stintMode === 'race' && (
+                                      <td className="w-4 p-0 rounded-r-xl border-y border-r border-[#334155]/90 overflow-hidden">
+                                        <div className="flex h-full min-h-[44px] items-stretch">
+                                          <CheckeredStripButton
+                                            done={isStintDone}
+                                            onToggle={() => toggleCompletedItem(row.id)}
+                                          />
+                                        </div>
+                                      </td>
+                                    )}
+                                  </tr>
+                                ) : (
+                                  <tr
+                                    onClick={(e) => {
+                                      if (e.target.closest('input, select, button')) return;
+                                      toggleDesktopStintCollapse(row.id);
+                                    }}
+                                    style={isStintDone ? CHECKERED_BG_STYLE : undefined}
+                                    className={`transition-colors cursor-pointer ${rowAccentClass} ${isStintDone ? 'opacity-85' : ''}`}
+                                  >
                                   {/* STINT + HORÁRIO */}
-                                  <td className="px-3 py-3 whitespace-nowrap">
+                                  <td className={`rounded-l-xl border-y border-l-4 border-y-[#334155]/90 ${rowLeftBorderClass} px-3 py-3 whitespace-nowrap`}>
                                     <div className="flex items-center gap-2">
                                       <span
                                         className={`inline-flex h-2.5 w-2.5 rounded-full ${row.type === 'fp'
@@ -8488,7 +8575,10 @@ export default function App() {
                                   </td>
 
                                   {/* DURAÇÃO */}
-                                  <td className="px-2 py-2.5 whitespace-nowrap font-mono tabular-nums text-center">
+                                  <td className="border-y border-[#334155]/90 px-2 py-2.5 whitespace-nowrap font-mono tabular-nums text-center align-middle">
+                                    <div className="mb-1.5 font-sans text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
+                                      Duração
+                                    </div>
                                     {row.type === 'fp' ? (
                                       <div className="inline-flex items-center gap-1">
                                         <input
@@ -8521,15 +8611,21 @@ export default function App() {
                                         />
                                         <span className="text-slate-400">min</span>
                                       </div>
-                                      ) : (
-                                      <span className="text-slate-200">{row.durationMin.toFixed(1)} min</span>
+                                    ) : (
+                                      <div className="inline-flex items-center justify-center gap-1.5 text-lg font-extrabold text-white tracking-tight">
+                                        <Clock className="h-4 w-4 shrink-0 text-[#eab308]" />
+                                        <span>{row.durationMin.toFixed(1)} min</span>
+                                      </div>
                                     )}
                                   </td>
 
                                   {/* VOLTAS */}
-                                  <td className="px-2 py-2.5 whitespace-nowrap font-mono tabular-nums text-slate-200 text-center">
+                                  <td className="border-y border-[#334155]/90 px-2 py-2.5 whitespace-nowrap font-mono tabular-nums text-slate-200 text-center align-middle">
+                                    <div className="mb-1.5 font-sans text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
+                                      Voltas
+                                    </div>
                                     {stintMode === 'race' && row.type === 'race' ? (
-                                      <div className="inline-flex flex-col items-center gap-0.5">
+                                      <div className="inline-flex flex-col items-center gap-1.5">
                                         <div className="inline-flex items-center gap-1">
                                           <button
                                             type="button"
@@ -8556,7 +8652,7 @@ export default function App() {
                                                 Math.max(1, Math.round(Number(val) || 1))
                                               )
                                             }
-                                            className="w-11 rounded border border-[#334155] bg-[#0f172a] px-1 py-0.5 text-center text-xs font-bold text-slate-100 focus:border-[#eab308] focus:outline-none cursor-pointer"
+                                            className="w-12 rounded border border-[#334155] bg-[#0f172a] px-1 py-0.5 text-center text-base font-extrabold text-white focus:border-[#eab308] focus:outline-none cursor-pointer"
                                           />
                                           <button
                                             type="button"
@@ -8572,7 +8668,7 @@ export default function App() {
                                           >
                                             +
                                           </button>
-                                          <span className="text-slate-400">v</span>
+                                          <span className="text-base font-bold text-slate-300">v</span>
                                           {row.isDurationOverridden && (
                                             <button
                                               type="button"
@@ -8588,25 +8684,56 @@ export default function App() {
                                           )}
                                         </div>
                                         {row.startLap !== undefined && (
-                                          <div className="mt-1 text-sm font-extrabold tracking-tight text-amber-300">
-                                            V{row.startLap}–{row.endLap}
+                                          <div className="inline-flex items-center justify-center gap-1.5 text-base font-extrabold tracking-tight text-amber-300">
+                                            <svg viewBox="0 0 18 14" className="h-3.5 w-4 shrink-0 rounded-[2px] border border-slate-500/70" aria-hidden="true">
+                                              <rect x="0" y="0" width="4.5" height="4.66" fill="#fff" />
+                                              <rect x="4.5" y="0" width="4.5" height="4.66" fill="#0f172a" />
+                                              <rect x="9" y="0" width="4.5" height="4.66" fill="#fff" />
+                                              <rect x="13.5" y="0" width="4.5" height="4.66" fill="#0f172a" />
+                                              <rect x="0" y="4.66" width="4.5" height="4.66" fill="#0f172a" />
+                                              <rect x="4.5" y="4.66" width="4.5" height="4.66" fill="#fff" />
+                                              <rect x="9" y="4.66" width="4.5" height="4.66" fill="#0f172a" />
+                                              <rect x="13.5" y="4.66" width="4.5" height="4.66" fill="#fff" />
+                                              <rect x="0" y="9.32" width="4.5" height="4.68" fill="#fff" />
+                                              <rect x="4.5" y="9.32" width="4.5" height="4.68" fill="#0f172a" />
+                                              <rect x="9" y="9.32" width="4.5" height="4.68" fill="#fff" />
+                                              <rect x="13.5" y="9.32" width="4.5" height="4.68" fill="#0f172a" />
+                                            </svg>
+                                            <span>V{row.startLap}–{row.endLap}</span>
                                           </div>
                                         )}
                                       </div>
                                     ) : (
-                                      <>
-                                        <div className="text-sm font-bold text-slate-100">{row.laps} v</div>
+                                      <div className="flex flex-col items-center justify-center gap-1">
+                                        <div className="text-lg font-extrabold text-white tracking-tight">{row.laps}v</div>
                                         {row.type === 'race' && row.startLap !== undefined && (
-                                          <div className="mt-1 text-sm font-extrabold tracking-tight text-amber-300">
-                                            V{row.startLap}–{row.endLap}
+                                          <div className="inline-flex items-center justify-center gap-1.5 text-base font-extrabold tracking-tight text-amber-300">
+                                            <svg viewBox="0 0 18 14" className="h-3.5 w-4 shrink-0 rounded-[2px] border border-slate-500/70" aria-hidden="true">
+                                              <rect x="0" y="0" width="4.5" height="4.66" fill="#fff" />
+                                              <rect x="4.5" y="0" width="4.5" height="4.66" fill="#0f172a" />
+                                              <rect x="9" y="0" width="4.5" height="4.66" fill="#fff" />
+                                              <rect x="13.5" y="0" width="4.5" height="4.66" fill="#0f172a" />
+                                              <rect x="0" y="4.66" width="4.5" height="4.66" fill="#0f172a" />
+                                              <rect x="4.5" y="4.66" width="4.5" height="4.66" fill="#fff" />
+                                              <rect x="9" y="4.66" width="4.5" height="4.66" fill="#0f172a" />
+                                              <rect x="13.5" y="4.66" width="4.5" height="4.66" fill="#fff" />
+                                              <rect x="0" y="9.32" width="4.5" height="4.68" fill="#fff" />
+                                              <rect x="4.5" y="9.32" width="4.5" height="4.68" fill="#0f172a" />
+                                              <rect x="9" y="9.32" width="4.5" height="4.68" fill="#fff" />
+                                              <rect x="13.5" y="9.32" width="4.5" height="4.68" fill="#0f172a" />
+                                            </svg>
+                                            <span>V{row.startLap}–{row.endLap}</span>
                                           </div>
                                         )}
-                                      </>
+                                      </div>
                                     )}
                                   </td>
 
                                   {/* PILOTO */}
-                                  <td className="px-2 py-2.5 text-center">
+                                  <td className="border-y border-[#334155]/90 px-2 py-2.5 text-center align-top">
+                                    <div className="mb-1.5 text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
+                                      Piloto
+                                    </div>
                                     {row.type === 'fp' ? (
                                       <span className="inline-flex items-center rounded border border-[#334155] bg-[#0f172a]/60 px-2.5 py-1 text-[11px] text-slate-400">
                                         Sessão Livre
@@ -8639,7 +8766,10 @@ export default function App() {
                                   </td>
 
                                   {/* PNEUS INÍCIO */}
-                                  <td className="px-2 py-2.5 whitespace-nowrap">
+                                  <td className="border-y border-[#334155]/90 px-2 py-2.5 whitespace-nowrap align-top">
+                                    <div className="mb-1.5 text-center text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
+                                      Pneus Início
+                                    </div>
                                     {row.type === 'fp' ? (
                                       <div className="flex justify-center">
                                         <span className="inline-flex items-center rounded border border-[#334155] bg-[#0f172a]/60 px-2.5 py-1 text-[11px] text-slate-400">
@@ -8674,9 +8804,12 @@ export default function App() {
                                   </td>
 
                                   {/* PNEUS FIM */}
-                                  <td className="px-3 py-2.5 whitespace-nowrap">
+                                  <td className={`border-y border-[#334155]/90 px-3 py-2.5 whitespace-nowrap align-top ${stintMode === 'race' ? '' : 'rounded-r-xl border-r border-r-[#334155]/90'}`}>
+                                    <div className="mb-1.5 text-center text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
+                                      Pneus Fim
+                                    </div>
                                     {stintMode === 'planning' ? (
-                                      <div className="mx-auto grid w-[132px] grid-cols-2 gap-1.5">
+                                      <div className="mx-auto grid w-[196px] grid-cols-2 gap-1.5">
                                         {TIRE_CORNERS.map(({ key }) => {
                                           const estPct = row.endTireMeta?.[key]?.pct ?? 100;
                                           const isWet = Boolean(row.endTireMeta?.[key]?.isWet);
@@ -8775,7 +8908,7 @@ export default function App() {
                                     )}
                                   </td>
                                   {stintMode === 'race' && (
-                                    <td className="w-4 p-0">
+                                    <td className="w-4 p-0 rounded-r-xl border-y border-r border-[#334155]/90 overflow-hidden">
                                       <div className="flex h-full min-h-[44px] items-stretch">
                                         <CheckeredStripButton
                                           done={isStintDone}
@@ -8785,81 +8918,96 @@ export default function App() {
                                     </td>
                                   )}
                                 </tr>
+                                )}
 
                                 {row.type === 'race' && !row.isLastStint && (
-                                  <tr
-                                    style={isPitDone ? CHECKERED_BG_STYLE : undefined}
-                                    className={`border-y ${stintMode === 'planning'
-                                      ? 'bg-indigo-500/5 border-indigo-500/25'
-                                      : 'bg-amber-500/5 border-amber-500/20'
-                                      } ${isPitDone ? 'opacity-85' : ''}`}
-                                  >
-                                    <td colSpan={4} className="px-3 py-1.5">
-                                      <div className="flex items-center gap-2 whitespace-nowrap text-xs">
-                                        <Wrench className={`h-3.5 w-3.5 shrink-0 ${stintMode === 'planning' ? 'text-indigo-300' : 'text-[#eab308]'}`} />
-                                        <span className={`font-extrabold uppercase tracking-wider ${stintMode === 'planning' ? 'text-indigo-200' : 'text-[#eab308]'}`}>
-                                          Pit {String(row.stintNum).padStart(2, '0')}→{String((row.stintNum || 0) + 1).padStart(2, '0')}
-                                        </span>
-                                        <span className="rounded border border-emerald-500/50 bg-emerald-500/20 px-2 py-0.5 font-mono font-extrabold text-emerald-200">
-                                          {row.mfdTargetLabel}
-                                        </span>
-                                        {stintMode === 'race' ? (
-                                          <span className="inline-flex items-center gap-1 font-mono text-slate-200 font-bold">
-                                            <span>• Box:</span>
-                                            <FreeNumericInput
-                                              min={0}
-                                              allowDecimal={true}
-                                              value={Number(row.pitStationarySec.toFixed(1))}
-                                              onCommit={(val) =>
-                                                updateRaceStint(row.stintNum, 'pitTotalSecOverride', val)
-                                              }
-                                              className={`w-14 rounded border px-1.5 py-0.5 text-center text-xs font-mono tabular-nums focus:outline-none ${
-                                                row.isPitOverridden
-                                                  ? 'border-amber-400 bg-amber-500/15 text-amber-200 font-extrabold'
-                                                  : 'border-[#334155] bg-[#0f172a] text-amber-200 font-bold'
-                                              }`}
+                                  <tr>
+                                    <td colSpan={stintMode === 'race' ? 7 : 6} className="p-0">
+                                      <div className="flex w-full justify-center">
+                                        <div
+                                          style={isPitDone ? CHECKERED_BG_STYLE : undefined}
+                                          className={`relative flex w-full items-stretch rounded-xl border transition-all ${
+                                            stintMode === 'planning'
+                                              ? 'border-indigo-500/45 bg-indigo-950/50'
+                                              : 'border-amber-500/45 bg-amber-950/40'
+                                          } ${isPitDone ? 'opacity-85' : ''}`}
+                                        >
+                                          <div className="flex flex-1 items-center justify-between gap-3 px-4 py-2">
+                                            <div className="flex items-center gap-2 shrink-0">
+                                              <Wrench className={`h-3.5 w-3.5 shrink-0 ${stintMode === 'planning' ? 'text-indigo-300' : 'text-[#eab308]'}`} />
+                                              <span className={`text-xs font-extrabold uppercase tracking-wider whitespace-nowrap ${stintMode === 'planning' ? 'text-indigo-200' : 'text-[#eab308]'}`}>
+                                                Pit Stop {String(row.stintNum).padStart(2, '0')}
+                                              </span>
+                                            </div>
+
+                                            <div className="flex flex-wrap items-center justify-center gap-2.5">
+                                              <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-lg border border-[#334155]/90 bg-[#0f172a]/85 px-2.5 py-1 text-xs font-mono">
+                                                {!telemetry.isElms && (
+                                                  <span className="font-bold text-sky-300 whitespace-nowrap">
+                                                    Energia: <strong className="text-white">{Math.round(row.deltaEnergyPct || 0)}%</strong>
+                                                  </span>
+                                                )}
+                                                <span className="font-bold text-emerald-300 whitespace-nowrap">
+                                                  Combustível: <strong className="text-white">{Math.round(row.deltaLiters || 0)}L</strong>
+                                                </span>
+                                                {stintMode === 'race' ? (
+                                                  <span className="inline-flex items-center gap-1 font-bold text-amber-300 whitespace-nowrap">
+                                                    <span>Tempo de Parada:</span>
+                                                    <FreeNumericInput
+                                                      min={0}
+                                                      allowDecimal={true}
+                                                      value={Number(row.pitStationarySec.toFixed(1))}
+                                                      onCommit={(val) =>
+                                                        updateRaceStint(row.stintNum, 'pitTotalSecOverride', val)
+                                                      }
+                                                      className={`w-14 rounded border px-1.5 py-0.5 text-center text-xs font-mono tabular-nums focus:outline-none ${
+                                                        row.isPitOverridden
+                                                          ? 'border-amber-400 bg-amber-500/15 text-amber-200 font-extrabold'
+                                                          : 'border-[#334155] bg-[#1e293b] text-white font-bold'
+                                                      }`}
+                                                    />
+                                                    <span>s</span>
+                                                    {row.isPitOverridden && (
+                                                      <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                          updateRaceStint(row.stintNum, 'pitTotalSecOverride', null)
+                                                        }
+                                                        className="rounded border border-slate-600 px-1 py-0.5 text-[9px] text-slate-300 hover:text-white cursor-pointer"
+                                                        title="Voltar ao cálculo automático"
+                                                      >
+                                                        auto
+                                                      </button>
+                                                    )}
+                                                  </span>
+                                                ) : (
+                                                  <span className="font-bold text-amber-300 whitespace-nowrap">
+                                                    Tempo de Parada: <strong className="text-white">{row.pitStationarySec.toFixed(1)}s</strong>{' '}
+                                                    <span className="text-[11px] font-normal text-slate-400">(+{row.pitlaneLossSec}s)</span>
+                                                  </span>
+                                                )}
+                                              </div>
+
+                                              <PitScenarioPicker
+                                                value={row.pitScenario}
+                                                onChange={(val) => updateRaceStint(row.stintNum, 'pitScenario', val)}
+                                                row={row}
+                                                params={params}
+                                                stintMode={stintMode}
+                                              />
+                                            </div>
+                                          </div>
+
+                                          {stintMode === 'race' && (
+                                            <CheckeredStripButton
+                                              done={isPitDone}
+                                              onToggle={() => toggleCompletedItem(`pit_${row.stintNum}`)}
+                                              roundedClass="rounded-r-xl"
                                             />
-                                            <span className="text-amber-300 font-extrabold">s</span>
-                                            {row.isPitOverridden && (
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  updateRaceStint(row.stintNum, 'pitTotalSecOverride', null)
-                                                }
-                                                className="rounded border border-slate-600 px-1 py-0.5 text-[9px] text-slate-300 hover:text-white cursor-pointer"
-                                                title="Voltar ao cálculo automático"
-                                              >
-                                                auto
-                                              </button>
-                                            )}
-                                          </span>
-                                        ) : (
-                                          <span className="rounded border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-mono font-bold text-amber-200">
-                                            Pit: {row.pitStationarySec.toFixed(1)}s{' '}
-                                            <span className="text-slate-300 font-normal">(+{row.pitlaneLossSec}s)</span>
-                                          </span>
-                                        )}
+                                          )}
+                                        </div>
                                       </div>
                                     </td>
-                                    <td colSpan={2} className="px-3 py-1 text-center">
-                                      <PitScenarioPicker
-                                        value={row.pitScenario}
-                                        onChange={(val) => updateRaceStint(row.stintNum, 'pitScenario', val)}
-                                        row={row}
-                                        params={params}
-                                        stintMode={stintMode}
-                                      />
-                                    </td>
-                                    {stintMode === 'race' && (
-                                      <td className="w-4 p-0">
-                                        <div className="flex h-full min-h-[32px] items-stretch">
-                                          <CheckeredStripButton
-                                            done={isPitDone}
-                                            onToggle={() => toggleCompletedItem(`pit_${row.stintNum}`)}
-                                          />
-                                        </div>
-                                      </td>
-                                    )}
                                   </tr>
                                 )}
                               </>
@@ -9217,7 +9365,7 @@ export default function App() {
                               <div className="flex items-center gap-1.5 min-w-0 text-[10px] overflow-hidden">
                                 <Wrench className={`h-3 w-3 shrink-0 ${stintMode === 'planning' ? 'text-indigo-300' : 'text-[#eab308]'}`} />
                                 <span className={`font-bold whitespace-nowrap ${stintMode === 'planning' ? 'text-indigo-300' : 'text-[#eab308]'}`}>
-                                  P{String(row.stintNum).padStart(2, '0')}→{String((row.stintNum || 0) + 1).padStart(2, '0')}
+                                  Pit Stop {String(row.stintNum).padStart(2, '0')}
                                 </span>
                                 <span className="font-mono font-bold text-emerald-300 truncate">
                                   {row.mfdTargetLabel}
