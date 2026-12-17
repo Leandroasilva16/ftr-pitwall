@@ -5240,7 +5240,7 @@ export default function App() {
         );
       })()}
 
-      <div className="calendar-events-scroll max-h-[58dvh] lg:max-h-[440px] space-y-2 overflow-y-auto pr-1">
+      <div className="calendar-events-scroll max-h-[58dvh] lg:max-h-none space-y-2 overflow-y-auto lg:overflow-visible pr-1 lg:pr-0">
         {calendarEvents.map((ev) => {
           const signups = eventSignups[ev.id] || [];
           const evFlag =
@@ -5320,9 +5320,9 @@ export default function App() {
 
   return (
     <NumericKeypadProvider>
-      <div className="min-h-screen bg-[#0f172a] text-slate-100 flex flex-col">
+      <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[#0f172a] text-slate-100 flex flex-col">
         {/* TOP BAR */}
-        <header className="sticky top-0 z-40 border-b border-[#334155] bg-[#0f172a]/95 backdrop-blur-md">
+        <header className="sticky top-0 z-40 shrink-0 border-b border-[#334155] bg-[#0f172a]/95 backdrop-blur-md">
           <div className="mx-auto flex w-full flex-wrap xl:flex-nowrap items-center justify-between gap-2 xl:gap-2.5 px-3 py-2.5 sm:px-4">
             <div className="flex w-full lg:w-auto items-center justify-between gap-2">
               <div className="flex items-center gap-3">
@@ -5732,7 +5732,7 @@ export default function App() {
         </header>
 
         {/* MAIN WORKSPACE */}
-        <div className="relative flex flex-1 flex-col">
+        <div className="relative flex flex-1 flex-col lg:min-h-0 lg:overflow-hidden">
           {isPinLocked && (
             <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0f172a]/85 p-4 backdrop-blur-md">
               <div className="w-full max-w-sm rounded-2xl border border-amber-500/45 bg-[#1e293b] p-6 shadow-2xl">
@@ -7407,13 +7407,16 @@ export default function App() {
             </div>
           </div>
 
-          {/* DESKTOP 2-COLUMN WORKSPACE (lg+) */}
+          {/* DESKTOP VIEWPORT SPLIT LAYOUT (lg+) */}
           <main
-            className={`hidden lg:flex w-full flex-1 flex-row gap-4 px-3 py-4 xl:px-4 lg:h-[calc(100dvh-66px)] lg:overflow-hidden ${isPinLocked ? 'pointer-events-none select-none opacity-0' : ''
+            className={`hidden lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:overflow-hidden w-full ${isPinLocked ? 'pointer-events-none select-none opacity-0' : ''
               }`}
           >
-            {/* LEFT SIDEBAR: DESKTOP CARS + PILL + ACTIVE PANEL */}
-            <aside className="w-full shrink-0 space-y-2.5 lg:w-[340px] xl:w-[360px] lg:h-full lg:overflow-y-auto lg:pr-1.5 calendar-events-scroll">
+            {/* ÁREA 1 (FIXA NO TOPO): CARROS + PÍLULA + RESUMO + LINHA DO TEMPO */}
+            <div className="w-full shrink-0 border-b border-[#1e293b]/90 bg-[#0f172a]/95 px-3 pt-3 pb-2.5 xl:px-4">
+              <div className="flex w-full flex-row items-start gap-4">
+                {/* Topo Esquerdo Fixo: Seletor de Carros + Pílula de Navegação */}
+                <div className="w-[340px] xl:w-[360px] shrink-0 space-y-2.5">
               {/* COMPACT 1-LINE TEAM MULTI-CAR SELECTOR (up to 4 cars) */}
               <div className="flex w-full items-center gap-1 flex-nowrap">
                 {carOrder.map((slotId, idx) => {
@@ -7576,7 +7579,274 @@ export default function App() {
                   );
                 })}
               </nav>
+                </div>
 
+                {/* Topo Direito Fixo: Barra de Resumo + Linha do Tempo da Corrida */}
+                <div className="flex-1 min-w-0 space-y-2">
+              {/* ULTRA-COMPACT MINIMALIST SUMMARY STRIP (Desktop / Tablet) */}
+              <div className="hidden sm:flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-[#334155] bg-[#1e293b]/75 px-3.5 py-1.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setCircuitModalOpen(true)}
+                  title="Alterar circuito"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#334155] bg-[#0f172a]/80 px-2.5 py-0.5 hover:border-amber-500/60 transition-colors cursor-pointer"
+                >
+                  <CircuitTrackSvg svgPath={selectedCircuit.svgPath} className="h-4 w-7 shrink-0 text-[#38bdf8]" />
+                  <span className="text-xs font-bold text-slate-100">
+                    {selectedCircuit.flag} {selectedCircuit.shortName}
+                  </span>
+                </button>
+                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
+                <div className="flex items-center gap-1.5">
+                  <Flag className="h-3.5 w-3.5 shrink-0 text-[#eab308]" />
+                  <span className="text-slate-300">Stints</span>
+                  <span className="font-mono text-sm font-extrabold tabular-nums text-white">{raceStintCount}</span>
+                </div>
+                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
+                <div className="flex items-center gap-1.5">
+                  <Gauge className="h-3.5 w-3.5 shrink-0 text-[#22c55e]" />
+                  <span className="text-slate-300">Voltas</span>
+                  <span className="font-mono text-sm font-extrabold tabular-nums text-[#22c55e]">{totalEstimatedLaps}</span>
+                </div>
+                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
+                <div className="flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                  <span className="text-slate-300">Horário</span>
+                  <span className="font-mono text-sm font-bold tabular-nums text-white">
+                    {raceStints[0] ? formatMinutesToHHMM(raceStints[0].startMin) : '--:--'} →{' '}
+                    {raceStints[raceStints.length - 1]
+                      ? formatMinutesToHHMM(raceStints[raceStints.length - 1].endMin)
+                      : '--:--'}
+                  </span>
+                </div>
+                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {raceDriverStats.length > 0 ? (
+                    raceDriverStats.map((d) => {
+                      const firstName = d.driver.split(' ')[0];
+                      return (
+                        <div
+                          key={`desk-strip-drv-${d.driver}`}
+                          title={`${d.driver}: ${d.laps} voltas`}
+                          className="inline-flex items-center gap-1 rounded-md border border-[#334155] bg-[#0f172a]/90 px-1.5 py-0.5"
+                        >
+                          <DriverAvatar90s driver={d.driver} size={18} />
+                          <span className="text-[11px] font-bold text-slate-100">{firstName}</span>
+                          <span className="font-mono text-[11px] font-extrabold text-amber-300 tabular-nums">
+                            {d.laps}v
+                          </span>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-slate-400">
+                      <Users className="h-3.5 w-3.5 text-[#eab308]" />
+                      <span>0 pilotos</span>
+                    </span>
+                  )}
+                </div>
+                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
+                <div
+                  className={`flex items-center gap-1.5 rounded px-2 py-0.5 ${remainingTiresCount < 0 ? 'bg-red-500/15 border border-red-500/40' : ''
+                    }`}
+                >
+                  <Disc
+                    className={`h-3.5 w-3.5 shrink-0 ${remainingTiresCount < 0 ? 'text-red-400' : 'text-[#22c55e]'
+                      }`}
+                  />
+                  <span className="text-slate-300">Pneus</span>
+                  <span
+                    className={`font-mono text-sm font-extrabold tabular-nums ${remainingTiresCount < 0 ? 'text-red-400' : 'text-[#22c55e]'
+                      }`}
+                  >
+                    {usedTiresCount}
+                    <span className="text-xs font-normal text-slate-300"> / {availableTiresNum}</span>
+                  </span>
+                </div>
+                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
+                <button
+                  type="button"
+                  onClick={() => setFuelInfoModalOpen(true)}
+                  title="Ver detalhes de Fuel Ratio e Autonomia"
+                  className="inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 hover:bg-slate-800/80 transition-colors cursor-pointer"
+                >
+                  <Fuel className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  <span className="text-slate-300">Fuel Ratio</span>
+                  <span className="font-mono text-sm font-extrabold tabular-nums text-amber-300">
+                    {telemetry.isElms ? `${params.tankCapacityL}L` : `${telemetry.fuelRatio.toFixed(2)} L/%`}
+                  </span>
+                </button>
+              </div>
+
+              {/* DESKTOP RACE TIMELINE ("LINHA DO TEMPO DA CORRIDA") */}
+              {enrichedSchedule.length > 0 && (() => {
+                const timelineRows = enrichedSchedule.filter((r) => r.type === 'race');
+                if (timelineRows.length === 0) return null;
+
+                const timelineStartMin = timelineRows[0].startMin;
+                const timelineEndMin = timelineRows[timelineRows.length - 1].endMin;
+                const totalSpanMin = Math.max(1, timelineEndMin - timelineStartMin);
+
+                const TIMELINE_PALETTE = [
+                  {
+                    pill: 'border-orange-400/50 bg-orange-500/20 text-orange-200',
+                    dot: 'bg-orange-400',
+                    block: 'border-orange-400/70 bg-gradient-to-b from-orange-500 to-orange-600 text-white shadow-[0_0_12px_rgba(249,115,22,0.25)]',
+                    dashed: 'border-orange-400/50 bg-orange-500/15 text-orange-200',
+                  },
+                  {
+                    pill: 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200',
+                    dot: 'bg-cyan-400',
+                    block: 'border-cyan-400/70 bg-gradient-to-b from-cyan-500 to-cyan-600 text-slate-950 shadow-[0_0_12px_rgba(6,182,212,0.25)]',
+                    dashed: 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200',
+                  },
+                  {
+                    pill: 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200',
+                    dot: 'bg-emerald-400',
+                    block: 'border-emerald-400/70 bg-gradient-to-b from-emerald-500 to-emerald-600 text-slate-950 shadow-[0_0_12px_rgba(16,185,129,0.25)]',
+                    dashed: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200',
+                  },
+                  {
+                    pill: 'border-violet-400/50 bg-violet-500/20 text-violet-200',
+                    dot: 'bg-violet-400',
+                    block: 'border-violet-400/70 bg-gradient-to-b from-violet-500 to-violet-600 text-white shadow-[0_0_12px_rgba(139,92,246,0.25)]',
+                    dashed: 'border-violet-400/50 bg-violet-500/15 text-violet-200',
+                  },
+                  {
+                    pill: 'border-rose-400/50 bg-rose-500/20 text-rose-200',
+                    dot: 'bg-rose-400',
+                    block: 'border-rose-400/70 bg-gradient-to-b from-rose-500 to-rose-600 text-white shadow-[0_0_12px_rgba(244,63,94,0.25)]',
+                    dashed: 'border-rose-400/50 bg-rose-500/15 text-rose-200',
+                  },
+                  {
+                    pill: 'border-amber-400/50 bg-amber-500/20 text-amber-200',
+                    dot: 'bg-amber-400',
+                    block: 'border-amber-400/70 bg-gradient-to-b from-amber-400 to-amber-500 text-slate-950 shadow-[0_0_12px_rgba(245,158,11,0.25)]',
+                    dashed: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
+                  },
+                ];
+
+                const driverColorMap = {};
+                raceDriverStats.forEach((d, idx) => {
+                  driverColorMap[d.driver] = TIMELINE_PALETTE[idx % TIMELINE_PALETTE.length];
+                });
+
+                const raceStartStr = raceStints[0] ? formatMinutesToHHMM(raceStints[0].startMin) : formatMinutesToHHMM(timelineStartMin);
+                const raceEndStr = raceStints[raceStints.length - 1]
+                  ? formatMinutesToHHMM(raceStints[raceStints.length - 1].endMin)
+                  : formatMinutesToHHMM(timelineEndMin);
+
+                // Active playhead in race mode (first uncompleted race stint)
+                const activeRaceRow =
+                  stintMode === 'race'
+                    ? raceStints.find((r) => !completedItems[r.id]) || raceStints[raceStints.length - 1]
+                    : null;
+                const playheadPct = activeRaceRow
+                  ? Math.min(
+                    98,
+                    Math.max(
+                      2,
+                      (((activeRaceRow.startMin + activeRaceRow.durationMin * 0.5) - timelineStartMin) / totalSpanMin) * 100
+                    )
+                  )
+                  : null;
+
+                const tickCount = 6;
+                const axisTicks = Array.from({ length: tickCount + 1 }).map((_, idx) => {
+                  const ratio = idx / tickCount;
+                  const tickMin = timelineStartMin + totalSpanMin * ratio;
+                  const lapNum = Math.max(1, Math.min(totalEstimatedLaps || 1, Math.round(1 + (Math.max(1, totalEstimatedLaps) - 1) * ratio)));
+                  return {
+                    ratio,
+                    timeLabel: formatMinutesToHHMM(tickMin),
+                    lapLabel: `V${lapNum}`,
+                  };
+                });
+
+                return (
+                  <div className="hidden md:block rounded-xl border border-[#334155] bg-[#09101C] px-3.5 py-2.5 shadow-xl">
+                    {/* Horizontal Segmented Timeline Bar */}
+                    <div className="relative pt-5 pb-1">
+                      <div className="flex w-full items-stretch gap-1">
+                        {timelineRows.map((row) => {
+                          const widthPct = Math.max(3, (row.durationMin / totalSpanMin) * 100);
+                          const isQualy = row.type === 'qualy';
+                          const isDone = stintMode === 'race' && Boolean(completedItems[row.id]);
+                          const isCurrent = activeRaceRow && activeRaceRow.id === row.id;
+                          const isFuturePreview = stintMode === 'race' && !isDone && !isCurrent;
+                          const pal = driverColorMap[row.driver] || TIMELINE_PALETTE[0];
+                          const firstName = row.driver && row.driver !== 'ND' ? row.driver.split(' ')[0] : 'ND';
+
+                          const blockClass = isQualy
+                            ? 'border-indigo-400/50 bg-indigo-950/80 text-indigo-200'
+                            : isFuturePreview
+                              ? `border-dashed ${pal.dashed}`
+                              : pal.block;
+
+                          return (
+                            <div
+                              key={`tl-seg-${row.id}`}
+                              style={{ width: `${widthPct}%` }}
+                              className="relative flex flex-col min-w-0"
+                            >
+                              <div className="mb-1 truncate px-0.5 text-center font-mono text-[9px] text-slate-400">
+                                {formatMinutesToHHMM(row.startMin)}–{formatMinutesToHHMM(row.endMin)}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => toggleDesktopStintCollapse(row.id)}
+                                title={`${row.label} — ${row.driver} (${row.laps}v) • ${formatMinutesToHHMM(row.startMin)} → ${formatMinutesToHHMM(row.endMin)}`}
+                                className={`relative flex h-8 w-full items-center justify-center rounded-md border px-1.5 text-[10px] font-extrabold tracking-tight transition-all hover:brightness-110 cursor-pointer overflow-hidden ${blockClass} ${isDone ? 'opacity-90' : ''
+                                  }`}
+                              >
+                                <span className="truncate">
+                                  {isQualy
+                                    ? `QUALY (${firstName})`
+                                    : `${row.label.toUpperCase()} — ${firstName} (${row.laps}v)`}
+                                </span>
+                              </button>
+
+                              {row.type === 'race' && !row.isLastStint && (
+                                <div
+                                  title={`Pit Stop ${String(row.stintNum).padStart(2, '0')} (${row.pitStationarySec.toFixed(1)}s)`}
+                                  className="pointer-events-none absolute -right-1 top-0 z-10 flex flex-col items-center translate-x-1/2"
+                                >
+                                  <span className="inline-flex items-center gap-0.5 rounded border border-amber-400/60 bg-[#1c1610] px-1 py-0.2 font-mono text-[8.5px] font-extrabold text-amber-300 shadow whitespace-nowrap">
+                                    🔧 P{row.stintNum} ({row.pitStationarySec.toFixed(0)}s)
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {playheadPct !== null && activeRaceRow && (
+                        <div
+                          style={{ left: `${playheadPct}%` }}
+                          className="pointer-events-none absolute top-4 bottom-0 z-20 -translate-x-1/2 flex flex-col items-center"
+                        >
+                          <div className="h-full w-0.5 bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.85)]" />
+                          <span className="mt-0.5 inline-flex items-center gap-1 rounded border border-cyan-400/60 bg-[#0C1527] px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-cyan-300 shadow whitespace-nowrap">
+                            <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
+                            AGORA ({formatMinutesToHHMM(activeRaceRow.startMin)}) • V{activeRaceRow.startLap} • {activeRaceRow.label.toUpperCase()}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
+                </div>
+              </div>
+            </div>
+
+            {/* ÁREAS 2 E 3 — CORPO INFERIOR DIVIDIDO COM ROLAGEM VERTICAL INDEPENDENTE */}
+            <div className="flex flex-1 min-h-0 w-full flex-row gap-4 overflow-hidden px-3 pt-3 xl:px-4">
+              {/* ÁREA 2 — LATERAL ESQUERDA (PARÂMETROS / PNEUS / AGENDA / RANKING / HISTÓRICO) */}
+              <aside className="w-[340px] xl:w-[360px] shrink-0 h-full min-h-0 overflow-y-auto pr-1.5 pb-8 space-y-2.5 desktop-scroll">
               {/* 1. AJUSTES (PARÂMETROS DA CORRIDA) */}
               {desktopSidebarTab === 'params' && (
                 <div className="rounded-xl border border-[#334155] bg-[#1e293b] overflow-hidden">
@@ -8468,266 +8738,10 @@ export default function App() {
                   )}
                 </div>
               )}
-            </aside>
+              </aside>
 
-            {/* RIGHT MAIN AREA: STINTS TABLE & TIRE MANAGER */}
-            <section className="flex-1 min-w-0 space-y-3 lg:h-full lg:overflow-y-auto lg:pr-1.5 calendar-events-scroll">
-              {/* ULTRA-COMPACT MINIMALIST SUMMARY STRIP (Desktop / Tablet) */}
-              <div className="hidden sm:flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-[#334155] bg-[#1e293b]/75 px-3.5 py-1.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setCircuitModalOpen(true)}
-                  title="Alterar circuito"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#334155] bg-[#0f172a]/80 px-2.5 py-0.5 hover:border-amber-500/60 transition-colors cursor-pointer"
-                >
-                  <CircuitTrackSvg svgPath={selectedCircuit.svgPath} className="h-4 w-7 shrink-0 text-[#38bdf8]" />
-                  <span className="text-xs font-bold text-slate-100">
-                    {selectedCircuit.flag} {selectedCircuit.shortName}
-                  </span>
-                </button>
-                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
-                <div className="flex items-center gap-1.5">
-                  <Flag className="h-3.5 w-3.5 shrink-0 text-[#eab308]" />
-                  <span className="text-slate-300">Stints</span>
-                  <span className="font-mono text-sm font-extrabold tabular-nums text-white">{raceStintCount}</span>
-                </div>
-                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
-                <div className="flex items-center gap-1.5">
-                  <Gauge className="h-3.5 w-3.5 shrink-0 text-[#22c55e]" />
-                  <span className="text-slate-300">Voltas</span>
-                  <span className="font-mono text-sm font-extrabold tabular-nums text-[#22c55e]">{totalEstimatedLaps}</span>
-                </div>
-                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
-                <div className="flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-                  <span className="text-slate-300">Horário</span>
-                  <span className="font-mono text-sm font-bold tabular-nums text-white">
-                    {raceStints[0] ? formatMinutesToHHMM(raceStints[0].startMin) : '--:--'} →{' '}
-                    {raceStints[raceStints.length - 1]
-                      ? formatMinutesToHHMM(raceStints[raceStints.length - 1].endMin)
-                      : '--:--'}
-                  </span>
-                </div>
-                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {raceDriverStats.length > 0 ? (
-                    raceDriverStats.map((d) => {
-                      const firstName = d.driver.split(' ')[0];
-                      return (
-                        <div
-                          key={`desk-strip-drv-${d.driver}`}
-                          title={`${d.driver}: ${d.laps} voltas`}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#334155] bg-[#0f172a]/90 px-1.5 py-0.5"
-                        >
-                          <DriverAvatar90s driver={d.driver} size={18} />
-                          <span className="text-[11px] font-bold text-slate-100">{firstName}</span>
-                          <span className="font-mono text-[11px] font-extrabold text-amber-300 tabular-nums">
-                            {d.laps}v
-                          </span>
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-slate-400">
-                      <Users className="h-3.5 w-3.5 text-[#eab308]" />
-                      <span>0 pilotos</span>
-                    </span>
-                  )}
-                </div>
-                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
-                <div
-                  className={`flex items-center gap-1.5 rounded px-2 py-0.5 ${remainingTiresCount < 0 ? 'bg-red-500/15 border border-red-500/40' : ''
-                    }`}
-                >
-                  <Disc
-                    className={`h-3.5 w-3.5 shrink-0 ${remainingTiresCount < 0 ? 'text-red-400' : 'text-[#22c55e]'
-                      }`}
-                  />
-                  <span className="text-slate-300">Pneus</span>
-                  <span
-                    className={`font-mono text-sm font-extrabold tabular-nums ${remainingTiresCount < 0 ? 'text-red-400' : 'text-[#22c55e]'
-                      }`}
-                  >
-                    {usedTiresCount}
-                    <span className="text-xs font-normal text-slate-300"> / {availableTiresNum}</span>
-                  </span>
-                </div>
-                <span className="hidden md:inline-block h-3.5 w-px bg-[#334155]" />
-                <button
-                  type="button"
-                  onClick={() => setFuelInfoModalOpen(true)}
-                  title="Ver detalhes de Fuel Ratio e Autonomia"
-                  className="inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 hover:bg-slate-800/80 transition-colors cursor-pointer"
-                >
-                  <Fuel className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                  <span className="text-slate-300">Fuel Ratio</span>
-                  <span className="font-mono text-sm font-extrabold tabular-nums text-amber-300">
-                    {telemetry.isElms ? `${params.tankCapacityL}L` : `${telemetry.fuelRatio.toFixed(2)} L/%`}
-                  </span>
-                </button>
-              </div>
-
-              {/* DESKTOP RACE TIMELINE ("LINHA DO TEMPO DA CORRIDA") */}
-              {enrichedSchedule.length > 0 && (() => {
-                const timelineRows = enrichedSchedule.filter((r) => r.type === 'race');
-                if (timelineRows.length === 0) return null;
-
-                const timelineStartMin = timelineRows[0].startMin;
-                const timelineEndMin = timelineRows[timelineRows.length - 1].endMin;
-                const totalSpanMin = Math.max(1, timelineEndMin - timelineStartMin);
-
-                const TIMELINE_PALETTE = [
-                  {
-                    pill: 'border-orange-400/50 bg-orange-500/20 text-orange-200',
-                    dot: 'bg-orange-400',
-                    block: 'border-orange-400/70 bg-gradient-to-b from-orange-500 to-orange-600 text-white shadow-[0_0_12px_rgba(249,115,22,0.25)]',
-                    dashed: 'border-orange-400/50 bg-orange-500/15 text-orange-200',
-                  },
-                  {
-                    pill: 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200',
-                    dot: 'bg-cyan-400',
-                    block: 'border-cyan-400/70 bg-gradient-to-b from-cyan-500 to-cyan-600 text-slate-950 shadow-[0_0_12px_rgba(6,182,212,0.25)]',
-                    dashed: 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200',
-                  },
-                  {
-                    pill: 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200',
-                    dot: 'bg-emerald-400',
-                    block: 'border-emerald-400/70 bg-gradient-to-b from-emerald-500 to-emerald-600 text-slate-950 shadow-[0_0_12px_rgba(16,185,129,0.25)]',
-                    dashed: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200',
-                  },
-                  {
-                    pill: 'border-violet-400/50 bg-violet-500/20 text-violet-200',
-                    dot: 'bg-violet-400',
-                    block: 'border-violet-400/70 bg-gradient-to-b from-violet-500 to-violet-600 text-white shadow-[0_0_12px_rgba(139,92,246,0.25)]',
-                    dashed: 'border-violet-400/50 bg-violet-500/15 text-violet-200',
-                  },
-                  {
-                    pill: 'border-rose-400/50 bg-rose-500/20 text-rose-200',
-                    dot: 'bg-rose-400',
-                    block: 'border-rose-400/70 bg-gradient-to-b from-rose-500 to-rose-600 text-white shadow-[0_0_12px_rgba(244,63,94,0.25)]',
-                    dashed: 'border-rose-400/50 bg-rose-500/15 text-rose-200',
-                  },
-                  {
-                    pill: 'border-amber-400/50 bg-amber-500/20 text-amber-200',
-                    dot: 'bg-amber-400',
-                    block: 'border-amber-400/70 bg-gradient-to-b from-amber-400 to-amber-500 text-slate-950 shadow-[0_0_12px_rgba(245,158,11,0.25)]',
-                    dashed: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
-                  },
-                ];
-
-                const driverColorMap = {};
-                raceDriverStats.forEach((d, idx) => {
-                  driverColorMap[d.driver] = TIMELINE_PALETTE[idx % TIMELINE_PALETTE.length];
-                });
-
-                const raceStartStr = raceStints[0] ? formatMinutesToHHMM(raceStints[0].startMin) : formatMinutesToHHMM(timelineStartMin);
-                const raceEndStr = raceStints[raceStints.length - 1]
-                  ? formatMinutesToHHMM(raceStints[raceStints.length - 1].endMin)
-                  : formatMinutesToHHMM(timelineEndMin);
-
-                // Active playhead in race mode (first uncompleted race stint)
-                const activeRaceRow =
-                  stintMode === 'race'
-                    ? raceStints.find((r) => !completedItems[r.id]) || raceStints[raceStints.length - 1]
-                    : null;
-                const playheadPct = activeRaceRow
-                  ? Math.min(
-                    98,
-                    Math.max(
-                      2,
-                      (((activeRaceRow.startMin + activeRaceRow.durationMin * 0.5) - timelineStartMin) / totalSpanMin) * 100
-                    )
-                  )
-                  : null;
-
-                const tickCount = 6;
-                const axisTicks = Array.from({ length: tickCount + 1 }).map((_, idx) => {
-                  const ratio = idx / tickCount;
-                  const tickMin = timelineStartMin + totalSpanMin * ratio;
-                  const lapNum = Math.max(1, Math.min(totalEstimatedLaps || 1, Math.round(1 + (Math.max(1, totalEstimatedLaps) - 1) * ratio)));
-                  return {
-                    ratio,
-                    timeLabel: formatMinutesToHHMM(tickMin),
-                    lapLabel: `V${lapNum}`,
-                  };
-                });
-
-                return (
-                  <div className="hidden md:block rounded-xl border border-[#334155] bg-[#09101C] px-3.5 py-2.5 shadow-xl">
-                    {/* Horizontal Segmented Timeline Bar */}
-                    <div className="relative pt-5 pb-1">
-                      <div className="flex w-full items-stretch gap-1">
-                        {timelineRows.map((row) => {
-                          const widthPct = Math.max(3, (row.durationMin / totalSpanMin) * 100);
-                          const isQualy = row.type === 'qualy';
-                          const isDone = stintMode === 'race' && Boolean(completedItems[row.id]);
-                          const isCurrent = activeRaceRow && activeRaceRow.id === row.id;
-                          const isFuturePreview = stintMode === 'race' && !isDone && !isCurrent;
-                          const pal = driverColorMap[row.driver] || TIMELINE_PALETTE[0];
-                          const firstName = row.driver && row.driver !== 'ND' ? row.driver.split(' ')[0] : 'ND';
-
-                          const blockClass = isQualy
-                            ? 'border-indigo-400/50 bg-indigo-950/80 text-indigo-200'
-                            : isFuturePreview
-                              ? `border-dashed ${pal.dashed}`
-                              : pal.block;
-
-                          return (
-                            <div
-                              key={`tl-seg-${row.id}`}
-                              style={{ width: `${widthPct}%` }}
-                              className="relative flex flex-col min-w-0"
-                            >
-                              <div className="mb-1 truncate px-0.5 text-center font-mono text-[9px] text-slate-400">
-                                {formatMinutesToHHMM(row.startMin)}–{formatMinutesToHHMM(row.endMin)}
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() => toggleDesktopStintCollapse(row.id)}
-                                title={`${row.label} — ${row.driver} (${row.laps}v) • ${formatMinutesToHHMM(row.startMin)} → ${formatMinutesToHHMM(row.endMin)}`}
-                                className={`relative flex h-8 w-full items-center justify-center rounded-md border px-1.5 text-[10px] font-extrabold tracking-tight transition-all hover:brightness-110 cursor-pointer overflow-hidden ${blockClass} ${isDone ? 'opacity-90' : ''
-                                  }`}
-                              >
-                                <span className="truncate">
-                                  {isQualy
-                                    ? `QUALY (${firstName})`
-                                    : `${row.label.toUpperCase()} — ${firstName} (${row.laps}v)`}
-                                </span>
-                              </button>
-
-                              {row.type === 'race' && !row.isLastStint && (
-                                <div
-                                  title={`Pit Stop ${String(row.stintNum).padStart(2, '0')} (${row.pitStationarySec.toFixed(1)}s)`}
-                                  className="pointer-events-none absolute -right-1 top-0 z-10 flex flex-col items-center translate-x-1/2"
-                                >
-                                  <span className="inline-flex items-center gap-0.5 rounded border border-amber-400/60 bg-[#1c1610] px-1 py-0.2 font-mono text-[8.5px] font-extrabold text-amber-300 shadow whitespace-nowrap">
-                                    🔧 P{row.stintNum} ({row.pitStationarySec.toFixed(0)}s)
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {playheadPct !== null && activeRaceRow && (
-                        <div
-                          style={{ left: `${playheadPct}%` }}
-                          className="pointer-events-none absolute top-4 bottom-0 z-20 -translate-x-1/2 flex flex-col items-center"
-                        >
-                          <div className="h-full w-0.5 bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.85)]" />
-                          <span className="mt-0.5 inline-flex items-center gap-1 rounded border border-cyan-400/60 bg-[#0C1527] px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-cyan-300 shadow whitespace-nowrap">
-                            <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
-                            AGORA ({formatMinutesToHHMM(activeRaceRow.startMin)}) • V{activeRaceRow.startLap} • {activeRaceRow.label.toUpperCase()}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })()}
-
+              {/* ÁREA 3 — LATERAL DIREITA (LISTA DE STINTS E PIT STOPS) */}
+              <section className="flex-1 min-w-0 h-full min-h-0 overflow-y-auto pr-1.5 pb-8 space-y-3 desktop-scroll">
               {/* STINTS SCHEDULE PANEL */}
               <div className="rounded-xl border border-[#334155] bg-[#1e293b]">
 
@@ -10206,7 +10220,8 @@ export default function App() {
                 </div>
               </div>
 
-            </section>
+              </section>
+            </div>
           </main>
 
           {/* TIRE CORNER RANKING MODAL */}
