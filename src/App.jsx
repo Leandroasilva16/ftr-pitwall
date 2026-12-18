@@ -774,6 +774,27 @@ const DRIVER_STATE_MAP = {
   'Mauricio Chara': { code: 'PR', name: 'Paraná' },
 };
 
+const DRIVER_TLA_MAP = {
+  'Leandro Agiani': 'AGI',
+  'Marcelo Da Silva': 'MAR',
+  'Erich Terezzino': 'ERI',
+  'Vitor Justen': 'JUS',
+  'Iuri Soares': 'SOA',
+  'Rafael Barison': 'BAR',
+  'Bruno Aguiar': 'BRU',
+  'Paulo Alonso': 'ALO',
+  'Mauricio Chara': 'CHA',
+};
+
+function getDriverTla(driver) {
+  if (!driver || driver === 'ND') return '';
+  if (DRIVER_TLA_MAP[driver]) return DRIVER_TLA_MAP[driver];
+  const clean = String(driver).trim().replace(/[^A-Za-zÀ-ÿ\s]/g, '');
+  const parts = clean.split(/\s+/).filter(Boolean);
+  const src = parts.length > 1 ? parts[parts.length - 1] : parts[0] || '';
+  return src.slice(0, 3).toUpperCase();
+}
+
 function BrazilStateFlagSvg({ stateCode, width = 34, height = 24 }) {
   if (stateCode === 'SP') {
     return (
@@ -5127,6 +5148,59 @@ export default function App() {
       .slice(0, 6);
   }, [schedule]);
 
+  const DRIVER_TIMELINE_PALETTE = [
+    {
+      pill: 'border-orange-400/50 bg-orange-500/20 text-orange-200',
+      dot: 'bg-orange-400',
+      block: 'border-orange-400/70 bg-gradient-to-b from-orange-500 to-orange-600 text-white shadow-[0_0_12px_rgba(249,115,22,0.25)]',
+      dashed: 'border-orange-400/50 bg-orange-500/15 text-orange-200',
+      leftBorder: 'border-l-orange-400 shadow-[inset_4px_0_14px_-4px_rgba(251,146,60,0.7)]',
+    },
+    {
+      pill: 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200',
+      dot: 'bg-cyan-400',
+      block: 'border-cyan-400/70 bg-gradient-to-b from-cyan-500 to-cyan-600 text-slate-950 shadow-[0_0_12px_rgba(6,182,212,0.25)]',
+      dashed: 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200',
+      leftBorder: 'border-l-cyan-400 shadow-[inset_4px_0_14px_-4px_rgba(34,211,238,0.7)]',
+    },
+    {
+      pill: 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200',
+      dot: 'bg-emerald-400',
+      block: 'border-emerald-400/70 bg-gradient-to-b from-emerald-500 to-emerald-600 text-slate-950 shadow-[0_0_12px_rgba(16,185,129,0.25)]',
+      dashed: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200',
+      leftBorder: 'border-l-emerald-400 shadow-[inset_4px_0_14px_-4px_rgba(52,211,153,0.7)]',
+    },
+    {
+      pill: 'border-violet-400/50 bg-violet-500/20 text-violet-200',
+      dot: 'bg-violet-400',
+      block: 'border-violet-400/70 bg-gradient-to-b from-violet-500 to-violet-600 text-white shadow-[0_0_12px_rgba(139,92,246,0.25)]',
+      dashed: 'border-violet-400/50 bg-violet-500/15 text-violet-200',
+      leftBorder: 'border-l-violet-400 shadow-[inset_4px_0_14px_-4px_rgba(167,139,250,0.7)]',
+    },
+    {
+      pill: 'border-rose-400/50 bg-rose-500/20 text-rose-200',
+      dot: 'bg-rose-400',
+      block: 'border-rose-400/70 bg-gradient-to-b from-rose-500 to-rose-600 text-white shadow-[0_0_12px_rgba(244,63,94,0.25)]',
+      dashed: 'border-rose-400/50 bg-rose-500/15 text-rose-200',
+      leftBorder: 'border-l-rose-400 shadow-[inset_4px_0_14px_-4px_rgba(251,113,133,0.7)]',
+    },
+    {
+      pill: 'border-amber-400/50 bg-amber-500/20 text-amber-200',
+      dot: 'bg-amber-400',
+      block: 'border-amber-400/70 bg-gradient-to-b from-amber-400 to-amber-500 text-slate-950 shadow-[0_0_12px_rgba(245,158,11,0.25)]',
+      dashed: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
+      leftBorder: 'border-l-amber-400 shadow-[inset_4px_0_14px_-4px_rgba(251,191,36,0.7)]',
+    },
+  ];
+
+  const driverColorMap = useMemo(() => {
+    const map = {};
+    raceDriverStats.forEach((d, idx) => {
+      map[d.driver] = DRIVER_TIMELINE_PALETTE[idx % DRIVER_TIMELINE_PALETTE.length];
+    });
+    return map;
+  }, [raceDriverStats]);
+
   const usedTiresCount = useMemo(() => {
     return (
       tireBankByCorner.FL.length +
@@ -5370,34 +5444,6 @@ export default function App() {
                 </div>
               </button>
             </div>
-
-            {activeHeaderEvent && (
-              <div className="w-full sm:w-auto flex lg:hidden justify-center">
-                <button
-                  type="button"
-                  onClick={handleGoToCalendar}
-                  title="Ir para o Calendário LMU"
-                  className="relative inline-flex overflow-hidden rounded-lg p-[1.5px] shadow-[0_0_15px_rgba(234,179,8,0.18)] cursor-pointer transition-transform active:scale-[0.98]"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-[-150%] animate-[spin_3s_linear_infinite] bg-[conic-gradient(from_0deg,transparent_0deg_250deg,#eab308_310deg,#fef08a_335deg,transparent_360deg)]"
-                  />
-                  <div className="relative flex items-center justify-center gap-1.5 sm:gap-2 rounded-[7px] bg-[#0f172a] bg-gradient-to-r from-[#1e293b]/90 via-[#0f172a] to-[#1e293b]/90 px-2 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs text-center max-w-full">
-                    <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 text-[#eab308]" />
-                    <div className="min-w-0 truncate">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#eab308] mr-1">
-                        {isImmediateNextHeaderEvent ? 'PRÓXIMA:' : 'EM BREVE:'}
-                      </span>
-                      <span className="font-bold text-white">{activeHeaderEvent.track}</span>
-                      <span className="ml-1 sm:ml-1.5 font-mono text-[10px] sm:text-[11px] text-amber-200">
-                        ({activeHeaderEvent.dates})
-                      </span>
-                    </div>
-                  </div>
-                </button>
-              </div>
-            )}
 
             <div className={`hidden lg:flex flex-1 justify-center ${isPinLocked ? 'opacity-40 pointer-events-none' : ''}`}>
               <StintModeToggleSwitch mode={stintMode} onToggle={handleToggleStintMode} large />
@@ -6333,20 +6379,6 @@ export default function App() {
             <div className={`w-full shrink-0 snap-start px-4 py-4 ${mobilePage !== 1 ? 'max-h-[75dvh] overflow-hidden' : ''}`}>
               <div className="rounded-xl border border-[#334155] bg-[#1e293b]">
                 <div className="flex flex-col gap-2 rounded-t-xl border-b border-[#334155] bg-slate-800/80 px-3 py-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <Clock className="h-4 w-4 shrink-0 text-[#eab308]" />
-                      <h2 className="truncate text-xs font-bold uppercase tracking-wider text-slate-200">
-                        Stints
-                      </h2>
-                      <div className="inline-flex items-center gap-1 rounded border border-[#334155] bg-[#0f172a]/70 px-1.5 py-0.5">
-                        <CircuitTrackSvg svgPath={selectedCircuit.svgPath} className="h-4 w-7 shrink-0 text-[#38bdf8]" />
-                        <span className="text-[10px] font-semibold text-slate-300 truncate max-w-[80px]">
-                          {selectedCircuit.shortName}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
                   {raceDriverStats.length > 0 && (
                     <div className="grid grid-cols-3 gap-1.5">
                       {raceDriverStats.map((d) => {
@@ -6354,11 +6386,15 @@ export default function App() {
                         const mins = Math.round(d.durationMin % 60);
                         const timeStr = hrs > 0 ? `${hrs}h${String(mins).padStart(2, '0')}` : `${mins}m`;
                         const firstName = d.driver.split(' ')[0];
+                        const drvPal = driverColorMap[d.driver];
                         return (
                           <div
                             key={`m-drv-${d.driver}`}
                             className="flex items-center gap-1.5 rounded-md border border-[#334155] bg-[#0f172a]/90 px-1.5 py-1 min-w-0"
                           >
+                            <span
+                              className={`h-4 w-1 shrink-0 rounded-full ${drvPal ? drvPal.dot : 'bg-amber-400'}`}
+                            />
                             <DriverAvatar90s driver={d.driver} size={20} />
                             <div className="flex flex-col leading-none min-w-0">
                               <span className="truncate text-[9px] font-bold text-slate-100">{firstName}</span>
@@ -6371,6 +6407,43 @@ export default function App() {
                       })}
                     </div>
                   )}
+
+                  {/* Mobile Compact Race Timeline Bar */}
+                  {raceStints.length > 0 && (() => {
+                    const totalMin = Math.max(
+                      1,
+                      raceStints.reduce((acc, r) => acc + (r.durationMin || 1), 0)
+                    );
+                    const activeRaceRow =
+                      stintMode === 'race'
+                        ? raceStints.find((r) => !completedItems[r.id]) || raceStints[raceStints.length - 1]
+                        : null;
+                    return (
+                      <div className="w-full rounded-lg border border-slate-700/80 bg-[#0b1220] p-1 shadow-inner">
+                        <div className="flex w-full items-center gap-[3px]">
+                          {raceStints.map((stint) => {
+                            const widthPct = Math.max(4, ((stint.durationMin || 1) / totalMin) * 100);
+                            const pal = driverColorMap[stint.driver] || DRIVER_TIMELINE_PALETTE[0];
+                            const isDone = stintMode === 'race' && Boolean(completedItems[stint.id]);
+                            const isCurrent = activeRaceRow && activeRaceRow.id === stint.id;
+                            const isFuture = stintMode === 'race' && !isDone && !isCurrent;
+                            return (
+                              <button
+                                key={`mob-tl-${stint.id}`}
+                                type="button"
+                                onClick={() => toggleStintCollapse(stint.id)}
+                                style={{ width: `${widthPct}%` }}
+                                title={`${stint.label} — ${stint.driver} (${stint.laps}v)`}
+                                className={`h-3 rounded-[4px] border transition-all active:scale-95 cursor-pointer ${
+                                  isFuture ? `border-dashed ${pal.dashed}` : pal.block
+                                } ${isCurrent ? 'ring-1 ring-white/80' : ''}`}
+                              />
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="space-y-2.5 p-2.5 bg-[#0f172a]/70">
@@ -6379,18 +6452,19 @@ export default function App() {
                     const nextStintLabel = `Stint ${String((row.stintNum || 0) + 1).padStart(2, '0')}`;
                     const isStintDone = stintMode === 'race' && Boolean(completedItems[row.id]);
                     const isPitDone = stintMode === 'race' && Boolean(completedItems[`pit_${row.stintNum}`]);
+                    const driverPal = row.type === 'race' ? driverColorMap[row.driver] : null;
                     const cardColorClass =
                       stintMode === 'planning'
                         ? row.type === 'fp'
                           ? 'border-sky-500/35 border-l-sky-400 bg-gradient-to-br from-sky-950/55 via-[#1e293b] to-[#172033]'
                           : row.type === 'qualy'
                             ? 'border-indigo-500/45 border-l-indigo-400 bg-gradient-to-br from-indigo-950/55 via-[#1e293b] to-[#172033]'
-                            : 'border-cyan-500/40 border-l-cyan-400 bg-gradient-to-br from-cyan-950/45 via-[#1e293b] to-[#172033]'
+                            : `border-cyan-500/40 ${driverPal ? driverPal.leftBorder : 'border-l-cyan-400'} bg-gradient-to-br from-cyan-950/45 via-[#1e293b] to-[#172033]`
                         : row.type === 'fp'
                           ? 'border-sky-500/35 border-l-sky-400 bg-gradient-to-br from-sky-950/60 via-[#1e293b] to-[#172033]'
                           : row.type === 'qualy'
                             ? 'border-amber-500/45 border-l-[#eab308] bg-gradient-to-br from-amber-950/50 via-[#1e293b] to-[#172033]'
-                            : 'border-emerald-500/45 border-l-[#22c55e] bg-gradient-to-br from-emerald-950/50 via-[#1e293b] to-[#172033]';
+                            : `border-emerald-500/45 ${driverPal ? driverPal.leftBorder : 'border-l-[#22c55e]'} bg-gradient-to-br from-emerald-950/50 via-[#1e293b] to-[#172033]`;
                     const labelBadgeClass =
                       stintMode === 'planning'
                         ? row.type === 'fp'
@@ -6433,7 +6507,7 @@ export default function App() {
                                   {/* Left: Avatar + Flags */}
                                   <div className="flex items-center gap-2 min-w-0">
                                     {row.type !== 'fp' && (
-                                      <div className="relative inline-flex shrink-0 mr-1">
+                                      <div className="relative inline-flex shrink-0 mr-1 mb-1">
                                         <DriverAvatar90s driver={row.driver} size={44} />
                                         {row.driver && row.driver !== 'ND' && (
                                           <span className="pointer-events-none absolute -top-1 -right-2 flex flex-col items-center gap-0.5 rounded bg-[#0f172a]/90 p-0.5 border border-slate-700/80 shadow">
@@ -6445,6 +6519,11 @@ export default function App() {
                                                 height={9}
                                               />
                                             )}
+                                          </span>
+                                        )}
+                                        {getDriverTla(row.driver) && (
+                                          <span className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-[3px] border border-amber-400/55 bg-[#09101c]/95 px-1.5 py-[1px] font-mono text-[8.5px] font-black leading-none tracking-[0.14em] text-[#facc15] shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                                            {getDriverTla(row.driver)}
                                           </span>
                                         )}
                                       </div>
@@ -7258,7 +7337,7 @@ export default function App() {
                             >
                               {idx + 1}
                             </span>
-                            <div className="relative inline-block shrink-0 mr-1">
+                            <div className="relative inline-block shrink-0 mr-1 mb-0.5">
                               <DriverAvatar90s driver={item.driver} size={44} />
                               {item.driver && item.driver !== 'ND' && (
                                 <span className="pointer-events-none absolute -top-1 -right-2 flex flex-col items-center gap-0.5 rounded bg-[#0f172a]/90 p-0.5 border border-slate-700/80 shadow">
@@ -7270,6 +7349,11 @@ export default function App() {
                                       height={9}
                                     />
                                   )}
+                                </span>
+                              )}
+                              {getDriverTla(item.driver) && (
+                                <span className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-[3px] border border-amber-400/55 bg-[#09101c]/95 px-1.5 py-[1px] font-mono text-[8.5px] font-black leading-none tracking-[0.14em] text-[#facc15] shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                                  {getDriverTla(item.driver)}
                                 </span>
                               )}
                             </div>
@@ -7414,11 +7498,11 @@ export default function App() {
           >
             {/* ÁREA 1 (FIXA NO TOPO): CARROS + PÍLULA + RESUMO + LINHA DO TEMPO */}
             <div className="w-full shrink-0 border-b border-[#1e293b]/90 bg-[#0f172a]/95 px-3 pt-3 pb-2.5 xl:px-4">
-              <div className="flex w-full flex-row items-start gap-4">
-                {/* Topo Esquerdo Fixo: Seletor de Carros + Pílula de Navegação */}
-                <div className="w-[340px] xl:w-[360px] shrink-0 space-y-2.5">
+              <div className="flex w-full flex-row items-stretch gap-4">
+                {/* Topo Esquerdo Fixo: Seletor de Carros + Pílula Chevron de Navegação */}
+                <div className="flex w-[340px] xl:w-[360px] shrink-0 flex-col justify-between gap-2.5">
               {/* COMPACT 1-LINE TEAM MULTI-CAR SELECTOR (up to 4 cars) */}
-              <div className="flex w-full items-center gap-1 flex-nowrap">
+              <div className="flex w-full items-center gap-1.5 flex-nowrap">
                 {carOrder.map((slotId, idx) => {
                   const car = cars[slotId];
                   if (!car) return null;
@@ -7431,7 +7515,7 @@ export default function App() {
                   return (
                     <div
                       key={`desk-car-${slotId}`}
-                      className={`flex flex-1 min-w-0 items-center justify-between rounded-lg border transition-all ${isActive
+                      className={`flex flex-1 min-w-0 items-center justify-between rounded-xl border transition-all ${isActive
                         ? `${preset.ringClass} shadow-sm`
                         : 'border-[#334155] bg-[#1e293b]/70 text-slate-300 hover:border-slate-500 hover:text-white'
                         }`}
@@ -7439,12 +7523,12 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setActiveCarId(slotId)}
-                        className="flex flex-1 min-w-0 items-center justify-center gap-1 px-1.5 py-1.5 cursor-pointer"
+                        className="flex flex-1 min-w-0 items-center justify-center gap-1.5 px-2 py-2 cursor-pointer"
                         title={`Selecionar Carro #${idx + 1}: ${car.label} (${carModel.name})`}
                       >
-                        <span className={`h-2 w-2 shrink-0 rounded-full ${preset.dotClass}`} />
-                        <ManufacturerLogo brand={carModel.brand} size={14} />
-                        <span className="truncate text-[10.5px] font-extrabold tracking-tight">
+                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${preset.dotClass}`} />
+                        <ManufacturerLogo brand={carModel.brand} size={15} />
+                        <span className="truncate text-[11px] font-extrabold tracking-wide">
                           {car.label || `#${idx + 1}`}
                         </span>
                       </button>
@@ -7456,7 +7540,7 @@ export default function App() {
                             handleRemoveCar(slotId);
                           }}
                           title={`Remover ${car.label}`}
-                          className="mr-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-red-500/20 hover:text-red-300 cursor-pointer"
+                          className="mr-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-red-500/20 hover:text-red-300 cursor-pointer"
                         >
                           <X className="h-2.5 w-2.5" />
                         </button>
@@ -7469,7 +7553,7 @@ export default function App() {
                     type="button"
                     onClick={handleAddCar}
                     title="Adicionar mais um carro da equipe (máximo 4)"
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-dashed border-[#334155] bg-[#0f172a]/70 px-2 py-1.5 text-[11px] font-bold text-slate-300 hover:border-amber-500/60 hover:text-amber-300 transition-colors cursor-pointer"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-dashed border-[#334155] bg-[#0f172a]/70 px-2.5 py-2 text-[11px] font-bold text-slate-300 hover:border-amber-500/60 hover:text-amber-300 transition-colors cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5 shrink-0" />
                     {carOrder.length === 1 && <span>Carro</span>}
@@ -7477,17 +7561,17 @@ export default function App() {
                 )}
               </div>
 
-              {/* DESKTOP PILL NAVIGATION BAR (between cars and sidebar content) */}
+              {/* DESKTOP CHEVRON SEGMENTED NAVIGATION BAR */}
               <nav
                 aria-label="Navegação lateral desktop"
-                className="flex w-full items-center justify-between gap-1 rounded-full border border-amber-400/50 bg-gradient-to-b from-slate-800 via-[#151e2e] to-[#0f172a] p-1.5 backdrop-blur-xl ring-1 ring-amber-400/20 shadow-[0_10px_28px_rgba(0,0,0,0.85),0_0_22px_rgba(234,179,8,0.18)]"
+                className="flex w-full flex-1 min-h-[74px] items-stretch rounded-2xl border border-slate-600/65 bg-[#0a1120] p-1 shadow-[0_8px_24px_rgba(0,0,0,0.75)]"
               >
                 {[
                   {
                     id: 'params',
                     label: 'Parâmetros de Corrida',
                     shortLabel: 'Ajustes',
-                    renderIcon: () => <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={2.2} />,
+                    renderIcon: () => <SlidersHorizontal className="h-5 w-5" strokeWidth={2.2} />,
                   },
                   {
                     id: 'tires',
@@ -7497,7 +7581,7 @@ export default function App() {
                     renderIcon: () => (
                       <svg
                         viewBox="0 0 24 24"
-                        className="h-[18px] w-[18px]"
+                        className="h-5 w-5"
                         fill="none"
                         stroke="currentColor"
                         strokeWidth={2.2}
@@ -7515,7 +7599,7 @@ export default function App() {
                     id: 'calendar',
                     label: 'Calendário',
                     shortLabel: 'Agenda',
-                    renderIcon: () => <Calendar className="h-[18px] w-[18px]" strokeWidth={2.2} />,
+                    renderIcon: () => <Calendar className="h-5 w-5" strokeWidth={2.2} />,
                   },
                   {
                     id: 'ranking',
@@ -7524,7 +7608,7 @@ export default function App() {
                     renderIcon: () => (
                       <svg
                         viewBox="0 0 24 24"
-                        className="h-[18px] w-[18px]"
+                        className="h-5 w-5"
                         fill="none"
                         stroke="currentColor"
                         strokeWidth={2.2}
@@ -7542,40 +7626,60 @@ export default function App() {
                     id: 'endurances',
                     label: 'Histórico de Endurances',
                     shortLabel: 'Histórico',
-                    renderIcon: () => <Trophy className="h-[18px] w-[18px]" strokeWidth={2.2} />,
+                    renderIcon: () => <Trophy className="h-5 w-5" strokeWidth={2.2} />,
                   },
-                ].map((item) => {
+                ].map((item, idx, arr) => {
                   const active = desktopSidebarTab === item.id;
+                  const isFirst = idx === 0;
+                  const isLast = idx === arr.length - 1;
+                  const clipPath = isFirst
+                    ? 'polygon(0% 0%, calc(100% - 9px) 0%, 100% 50%, calc(100% - 9px) 100%, 0% 100%)'
+                    : isLast
+                      ? 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%, 9px 50%)'
+                      : 'polygon(0% 0%, calc(100% - 9px) 0%, 100% 50%, calc(100% - 9px) 100%, 0% 100%, 9px 50%)';
                   return (
-                    <button
+                    <div
                       key={`desk-pill-${item.id}`}
-                      type="button"
-                      aria-label={item.label}
-                      aria-current={active ? 'page' : undefined}
-                      onClick={() => setDesktopSidebarTab(item.id)}
-                      className={`relative flex flex-1 min-h-[44px] flex-col items-center justify-center rounded-full px-1.5 py-1 transition-all duration-200 active:scale-95 cursor-pointer ${active
-                        ? 'border border-amber-400/65 bg-gradient-to-b from-amber-400/25 to-amber-500/10 text-[#fde047] shadow-[0_0_16px_rgba(234,179,8,0.35)]'
-                        : 'border border-transparent text-slate-300 hover:bg-slate-700/45 hover:text-white'
+                      className={`relative flex-1 min-w-0 transition-all duration-200 ${idx > 0 ? '-ml-[6px]' : ''} ${active
+                        ? 'z-20 drop-shadow-[0_0_10px_rgba(234,179,8,0.45)]'
+                        : 'z-10 hover:z-15'
                         }`}
                     >
-                      <span className="relative inline-flex items-center justify-center">
-                        {item.renderIcon()}
-                        {item.badge !== undefined && (
-                          <span className="absolute -right-3 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#22c55e] px-1 font-mono text-[9px] font-extrabold tabular-nums text-slate-950 shadow-[0_0_8px_rgba(34,197,94,0.65)]">
-                            {item.badge}
-                          </span>
-                        )}
-                      </span>
-                      <span className="mt-1 text-[10px] font-extrabold leading-none tracking-tight">
-                        {item.shortLabel}
-                      </span>
-                      <span
-                        className={`mt-0.5 h-1 w-1 rounded-full transition-all duration-200 ${active
-                          ? 'bg-[#fde047] opacity-100 shadow-[0_0_8px_rgba(250,204,21,0.95)]'
-                          : 'opacity-0'
+                      <div
+                        style={{ clipPath }}
+                        className={`h-full w-full p-[1.5px] transition-colors duration-200 ${isFirst ? 'rounded-l-xl' : ''} ${isLast ? 'rounded-r-xl' : ''} ${active
+                          ? 'bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500/85'
+                          : 'bg-slate-600/45 hover:bg-slate-500/70'
                           }`}
-                      />
-                    </button>
+                      >
+                        <button
+                          type="button"
+                          aria-label={item.label}
+                          aria-current={active ? 'page' : undefined}
+                          onClick={() => setDesktopSidebarTab(item.id)}
+                          style={{ clipPath }}
+                          className={`relative flex h-full w-full flex-col items-center justify-center transition-all duration-200 active:scale-[0.98] cursor-pointer ${isFirst ? 'rounded-l-[10px] pr-2' : isLast ? 'rounded-r-[10px] pl-2.5' : 'pl-2.5 pr-2'} ${active
+                            ? 'bg-gradient-to-b from-[#4a3b16] via-[#2b2416] to-[#1a1814] text-[#fde047]'
+                            : 'bg-gradient-to-b from-[#1a2438] to-[#101828] text-slate-300 hover:from-[#222f48] hover:to-[#152035] hover:text-white'
+                            }`}
+                        >
+                          <span className="relative inline-flex items-center justify-center">
+                            {item.renderIcon()}
+                            {item.badge !== undefined && (
+                              <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#22c55e] px-1 font-mono text-[9.5px] font-extrabold tabular-nums text-slate-950 shadow-[0_0_8px_rgba(34,197,94,0.75)]">
+                                {item.badge}
+                              </span>
+                            )}
+                          </span>
+                          <span className="mt-1.5 text-[10.5px] font-extrabold leading-none tracking-tight">
+                            {item.shortLabel}
+                          </span>
+                          {active && (
+                            <span className="pointer-events-none absolute bottom-0 left-1/2 h-[3px] w-7 -translate-x-1/2 rounded-t-full bg-[#facc15] shadow-[0_0_10px_rgba(250,204,21,0.95)]" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
                   );
                 })}
               </nav>
@@ -7687,50 +7791,6 @@ export default function App() {
                 const timelineEndMin = timelineRows[timelineRows.length - 1].endMin;
                 const totalSpanMin = Math.max(1, timelineEndMin - timelineStartMin);
 
-                const TIMELINE_PALETTE = [
-                  {
-                    pill: 'border-orange-400/50 bg-orange-500/20 text-orange-200',
-                    dot: 'bg-orange-400',
-                    block: 'border-orange-400/70 bg-gradient-to-b from-orange-500 to-orange-600 text-white shadow-[0_0_12px_rgba(249,115,22,0.25)]',
-                    dashed: 'border-orange-400/50 bg-orange-500/15 text-orange-200',
-                  },
-                  {
-                    pill: 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200',
-                    dot: 'bg-cyan-400',
-                    block: 'border-cyan-400/70 bg-gradient-to-b from-cyan-500 to-cyan-600 text-slate-950 shadow-[0_0_12px_rgba(6,182,212,0.25)]',
-                    dashed: 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200',
-                  },
-                  {
-                    pill: 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200',
-                    dot: 'bg-emerald-400',
-                    block: 'border-emerald-400/70 bg-gradient-to-b from-emerald-500 to-emerald-600 text-slate-950 shadow-[0_0_12px_rgba(16,185,129,0.25)]',
-                    dashed: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200',
-                  },
-                  {
-                    pill: 'border-violet-400/50 bg-violet-500/20 text-violet-200',
-                    dot: 'bg-violet-400',
-                    block: 'border-violet-400/70 bg-gradient-to-b from-violet-500 to-violet-600 text-white shadow-[0_0_12px_rgba(139,92,246,0.25)]',
-                    dashed: 'border-violet-400/50 bg-violet-500/15 text-violet-200',
-                  },
-                  {
-                    pill: 'border-rose-400/50 bg-rose-500/20 text-rose-200',
-                    dot: 'bg-rose-400',
-                    block: 'border-rose-400/70 bg-gradient-to-b from-rose-500 to-rose-600 text-white shadow-[0_0_12px_rgba(244,63,94,0.25)]',
-                    dashed: 'border-rose-400/50 bg-rose-500/15 text-rose-200',
-                  },
-                  {
-                    pill: 'border-amber-400/50 bg-amber-500/20 text-amber-200',
-                    dot: 'bg-amber-400',
-                    block: 'border-amber-400/70 bg-gradient-to-b from-amber-400 to-amber-500 text-slate-950 shadow-[0_0_12px_rgba(245,158,11,0.25)]',
-                    dashed: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
-                  },
-                ];
-
-                const driverColorMap = {};
-                raceDriverStats.forEach((d, idx) => {
-                  driverColorMap[d.driver] = TIMELINE_PALETTE[idx % TIMELINE_PALETTE.length];
-                });
-
                 const raceStartStr = raceStints[0] ? formatMinutesToHHMM(raceStints[0].startMin) : formatMinutesToHHMM(timelineStartMin);
                 const raceEndStr = raceStints[raceStints.length - 1]
                   ? formatMinutesToHHMM(raceStints[raceStints.length - 1].endMin)
@@ -7764,24 +7824,23 @@ export default function App() {
                 });
 
                 return (
-                  <div className="hidden md:block rounded-xl border border-[#334155] bg-[#09101C] px-3.5 py-2.5 shadow-xl">
+                  <div className="hidden md:block rounded-xl border border-[#334155]/90 bg-[#09101C] px-3.5 py-2.5 shadow-xl">
                     {/* Horizontal Segmented Timeline Bar */}
-                    <div className="relative pt-5 pb-1">
+                    <div className="relative pt-11 pb-0.5">
                       <div className="flex w-full items-stretch gap-1">
-                        {timelineRows.map((row) => {
-                          const widthPct = Math.max(3, (row.durationMin / totalSpanMin) * 100);
-                          const isQualy = row.type === 'qualy';
+                        {timelineRows.map((row, idx) => {
+                          const widthPct = Math.max(5.5, (row.durationMin / totalSpanMin) * 100);
+                          const isFirst = idx === 0;
+                          const isLast = idx === timelineRows.length - 1;
                           const isDone = stintMode === 'race' && Boolean(completedItems[row.id]);
                           const isCurrent = activeRaceRow && activeRaceRow.id === row.id;
                           const isFuturePreview = stintMode === 'race' && !isDone && !isCurrent;
-                          const pal = driverColorMap[row.driver] || TIMELINE_PALETTE[0];
+                          const pal = driverColorMap[row.driver] || DRIVER_TIMELINE_PALETTE[0];
                           const firstName = row.driver && row.driver !== 'ND' ? row.driver.split(' ')[0] : 'ND';
 
-                          const blockClass = isQualy
-                            ? 'border-indigo-400/50 bg-indigo-950/80 text-indigo-200'
-                            : isFuturePreview
-                              ? `border-dashed ${pal.dashed}`
-                              : pal.block;
+                          const blockClass = isFuturePreview
+                            ? `border-dashed ${pal.dashed}`
+                            : pal.block;
 
                           return (
                             <div
@@ -7789,34 +7848,55 @@ export default function App() {
                               style={{ width: `${widthPct}%` }}
                               className="relative flex flex-col min-w-0"
                             >
-                              <div className="mb-1 truncate px-0.5 text-center font-mono text-[9px] text-slate-400">
-                                {formatMinutesToHHMM(row.startMin)}–{formatMinutesToHHMM(row.endMin)}
-                              </div>
+                              {/* Start Time Marker on First Stint Left Edge */}
+                              {isFirst && (
+                                <div className="pointer-events-none absolute left-0 -top-11 flex flex-col items-start">
+                                  <span className="font-mono text-[10px] font-medium leading-none text-slate-400">
+                                    {formatMinutesToHHMM(row.startMin)}
+                                  </span>
+                                  <span className="mt-1.5 h-7 w-px bg-slate-700/75" />
+                                </div>
+                              )}
 
+                              {/* Pit Stop Marker + Timestamp on Seam Between Stints */}
+                              {!isLast && (
+                                <div
+                                  title={`Pit Stop ${String(row.stintNum).padStart(2, '0')} (${row.pitStationarySec.toFixed(1)}s)`}
+                                  className="pointer-events-none absolute -right-0.5 -top-11 z-10 flex translate-x-1/2 flex-col items-center"
+                                >
+                                  <span className="font-mono text-[10px] font-medium leading-none text-slate-400">
+                                    {formatMinutesToHHMM(row.endMin)}
+                                  </span>
+                                  <span className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-amber-500/55 bg-[#1a150c] px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-amber-300 shadow-[0_2px_8px_rgba(0,0,0,0.6)] whitespace-nowrap">
+                                    <Wrench className="h-2.5 w-2.5 shrink-0 text-slate-300" />
+                                    <span>P{row.stintNum} ({Math.round(row.pitStationarySec)}s)</span>
+                                  </span>
+                                  <span className="mt-0.5 h-1.5 w-px bg-slate-600/75" />
+                                </div>
+                              )}
+
+                              {/* End Time Marker on Last Stint Right Edge */}
+                              {isLast && (
+                                <div className="pointer-events-none absolute right-0 -top-11 flex flex-col items-end">
+                                  <span className="font-mono text-[10px] font-medium leading-none text-slate-400">
+                                    {formatMinutesToHHMM(row.endMin)}
+                                  </span>
+                                  <span className="mt-1.5 h-7 w-px bg-slate-700/75" />
+                                </div>
+                              )}
+
+                              {/* Stint Block */}
                               <button
                                 type="button"
                                 onClick={() => toggleDesktopStintCollapse(row.id)}
                                 title={`${row.label} — ${row.driver} (${row.laps}v) • ${formatMinutesToHHMM(row.startMin)} → ${formatMinutesToHHMM(row.endMin)}`}
-                                className={`relative flex h-8 w-full items-center justify-center rounded-md border px-1.5 text-[10px] font-extrabold tracking-tight transition-all hover:brightness-110 cursor-pointer overflow-hidden ${blockClass} ${isDone ? 'opacity-90' : ''
+                                className={`relative flex h-10 w-full items-center justify-center rounded-lg border px-1.5 text-[10.5px] font-extrabold leading-tight text-center tracking-tight transition-all hover:brightness-110 cursor-pointer overflow-hidden ${blockClass} ${isDone ? 'opacity-90' : ''
                                   }`}
                               >
-                                <span className="truncate">
-                                  {isQualy
-                                    ? `QUALY (${firstName})`
-                                    : `${row.label.toUpperCase()} — ${firstName} (${row.laps}v)`}
+                                <span className="line-clamp-2 break-words">
+                                  {row.label.toUpperCase()} — {firstName} ({row.laps}v)
                                 </span>
                               </button>
-
-                              {row.type === 'race' && !row.isLastStint && (
-                                <div
-                                  title={`Pit Stop ${String(row.stintNum).padStart(2, '0')} (${row.pitStationarySec.toFixed(1)}s)`}
-                                  className="pointer-events-none absolute -right-1 top-0 z-10 flex flex-col items-center translate-x-1/2"
-                                >
-                                  <span className="inline-flex items-center gap-0.5 rounded border border-amber-400/60 bg-[#1c1610] px-1 py-0.2 font-mono text-[8.5px] font-extrabold text-amber-300 shadow whitespace-nowrap">
-                                    🔧 P{row.stintNum} ({row.pitStationarySec.toFixed(0)}s)
-                                  </span>
-                                </div>
-                              )}
                             </div>
                           );
                         })}
@@ -7825,7 +7905,7 @@ export default function App() {
                       {playheadPct !== null && activeRaceRow && (
                         <div
                           style={{ left: `${playheadPct}%` }}
-                          className="pointer-events-none absolute top-4 bottom-0 z-20 -translate-x-1/2 flex flex-col items-center"
+                          className="pointer-events-none absolute top-10 bottom-0 z-20 -translate-x-1/2 flex flex-col items-center"
                         >
                           <div className="h-full w-0.5 bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.85)]" />
                           <span className="mt-0.5 inline-flex items-center gap-1 rounded border border-cyan-400/60 bg-[#0C1527] px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-cyan-300 shadow whitespace-nowrap">
@@ -8595,7 +8675,7 @@ export default function App() {
                               >
                                 {idx + 1}
                               </span>
-                              <div className="relative inline-block shrink-0 mr-1">
+                              <div className="relative inline-block shrink-0 mr-1 mb-0.5">
                                 <DriverAvatar90s driver={item.driver} size={46} />
                                 {item.driver && item.driver !== 'ND' && (
                                   <span className="pointer-events-none absolute -top-1 -right-2 flex flex-col items-center gap-0.5 rounded bg-[#0f172a]/90 p-0.5 border border-slate-700/80 shadow">
@@ -8607,6 +8687,11 @@ export default function App() {
                                         height={9}
                                       />
                                     )}
+                                  </span>
+                                )}
+                                {getDriverTla(item.driver) && (
+                                  <span className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-[3px] border border-amber-400/55 bg-[#09101c]/95 px-1.5 py-[1px] font-mono text-[8.5px] font-black leading-none tracking-[0.14em] text-[#facc15] shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                                    {getDriverTla(item.driver)}
                                   </span>
                                 )}
                               </div>
@@ -8754,18 +8839,21 @@ export default function App() {
                         const nextStintLabel = `Stint ${String((row.stintNum || 0) + 1).padStart(2, '0')}`;
                         const isStintDone = stintMode === 'race' && Boolean(completedItems[row.id]);
                         const isPitDone = stintMode === 'race' && Boolean(completedItems[`pit_${row.stintNum}`]);
+                        const driverPal = row.type === 'race' ? driverColorMap[row.driver] : null;
                         const rowLeftBorderClass =
-                          stintMode === 'planning'
-                            ? row.type === 'fp'
-                              ? 'border-l-sky-400'
-                              : row.type === 'qualy'
-                                ? 'border-l-indigo-400'
-                                : 'border-l-cyan-400'
-                            : row.type === 'fp'
-                              ? 'border-l-sky-400'
-                              : row.type === 'qualy'
-                                ? 'border-l-[#eab308]'
-                                : 'border-l-[#22c55e]';
+                          row.type === 'race' && driverPal
+                            ? driverPal.leftBorder
+                            : stintMode === 'planning'
+                              ? row.type === 'fp'
+                                ? 'border-l-sky-400'
+                                : row.type === 'qualy'
+                                  ? 'border-l-indigo-400'
+                                  : 'border-l-cyan-400'
+                              : row.type === 'fp'
+                                ? 'border-l-sky-400'
+                                : row.type === 'qualy'
+                                  ? 'border-l-[#eab308]'
+                                  : 'border-l-[#22c55e]';
                         const rowAccentClass =
                           stintMode === 'planning'
                             ? row.type === 'fp'
@@ -8829,7 +8917,7 @@ export default function App() {
                                     >
                                       <div className="grid grid-cols-[1fr_auto_auto] items-center gap-3">
                                         <div className="flex flex-wrap items-center gap-3 text-xs min-w-0">
-                                          <div className="relative inline-block shrink-0 mr-1">
+                                          <div className="relative inline-block shrink-0 mr-1 mb-0.5">
                                             <DriverAvatar90s driver={row.driver} size={40} />
                                             {row.driver && row.driver !== 'ND' && (
                                               <div className="pointer-events-none absolute -top-1 -right-2 flex flex-col items-center gap-0.5 rounded bg-[#0f172a]/85 p-0.5 border border-slate-700/80 shadow">
@@ -8842,6 +8930,11 @@ export default function App() {
                                                   />
                                                 )}
                                               </div>
+                                            )}
+                                            {getDriverTla(row.driver) && (
+                                              <span className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-[3px] border border-amber-400/55 bg-[#09101c]/95 px-1.5 py-[1px] font-mono text-[8.5px] font-black leading-none tracking-[0.14em] text-[#facc15] shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                                                {getDriverTla(row.driver)}
+                                              </span>
                                             )}
                                           </div>
                                           <span
@@ -9608,18 +9701,19 @@ export default function App() {
                     const nextStintLabel = `Stint ${String((row.stintNum || 0) + 1).padStart(2, '0')}`;
                     const isStintDone = stintMode === 'race' && Boolean(completedItems[row.id]);
                     const isPitDone = stintMode === 'race' && Boolean(completedItems[`pit_${row.stintNum}`]);
+                    const driverPal = row.type === 'race' ? driverColorMap[row.driver] : null;
                     const cardColorClass =
                       stintMode === 'planning'
                         ? row.type === 'fp'
                           ? 'border-sky-500/35 border-l-sky-400 bg-gradient-to-br from-sky-950/55 via-[#1e293b] to-[#172033]'
                           : row.type === 'qualy'
                             ? 'border-indigo-500/45 border-l-indigo-400 bg-gradient-to-br from-indigo-950/55 via-[#1e293b] to-[#172033]'
-                            : 'border-cyan-500/40 border-l-cyan-400 bg-gradient-to-br from-cyan-950/45 via-[#1e293b] to-[#172033]'
+                            : `border-cyan-500/40 ${driverPal ? driverPal.leftBorder : 'border-l-cyan-400'} bg-gradient-to-br from-cyan-950/45 via-[#1e293b] to-[#172033]`
                         : row.type === 'fp'
                           ? 'border-sky-500/35 border-l-sky-400 bg-gradient-to-br from-sky-950/60 via-[#1e293b] to-[#172033]'
                           : row.type === 'qualy'
                             ? 'border-amber-500/45 border-l-[#eab308] bg-gradient-to-br from-amber-950/50 via-[#1e293b] to-[#172033]'
-                            : 'border-emerald-500/45 border-l-[#22c55e] bg-gradient-to-br from-emerald-950/50 via-[#1e293b] to-[#172033]';
+                            : `border-emerald-500/45 ${driverPal ? driverPal.leftBorder : 'border-l-[#22c55e]'} bg-gradient-to-br from-emerald-950/50 via-[#1e293b] to-[#172033]`;
                     const labelBadgeClass =
                       stintMode === 'planning'
                         ? row.type === 'fp'
@@ -9662,7 +9756,7 @@ export default function App() {
                                   {/* Left: Avatar + Flags */}
                                   <div className="flex items-center gap-2 min-w-0">
                                     {row.type !== 'fp' && (
-                                      <div className="relative inline-flex shrink-0 mr-1">
+                                      <div className="relative inline-flex shrink-0 mr-1 mb-1">
                                         <DriverAvatar90s driver={row.driver} size={44} />
                                         {row.driver && row.driver !== 'ND' && (
                                           <span className="pointer-events-none absolute -top-1 -right-2 flex flex-col items-center gap-0.5 rounded bg-[#0f172a]/90 p-0.5 border border-slate-700/80 shadow">
@@ -9674,6 +9768,11 @@ export default function App() {
                                                 height={9}
                                               />
                                             )}
+                                          </span>
+                                        )}
+                                        {getDriverTla(row.driver) && (
+                                          <span className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-[3px] border border-amber-400/55 bg-[#09101c]/95 px-1.5 py-[1px] font-mono text-[8.5px] font-black leading-none tracking-[0.14em] text-[#facc15] shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                                            {getDriverTla(row.driver)}
                                           </span>
                                         )}
                                       </div>
@@ -12103,7 +12202,7 @@ export default function App() {
                             >
                               {idx + 1}
                             </span>
-                            <div className="relative inline-block shrink-0 mr-1">
+                            <div className="relative inline-block shrink-0 mr-1 mb-0.5">
                               <DriverAvatar90s driver={item.driver} size={46} />
                               {item.driver && item.driver !== 'ND' && (
                                 <span className="pointer-events-none absolute -top-1 -right-2 flex flex-col items-center gap-0.5 rounded bg-[#0f172a]/90 p-0.5 border border-slate-700/80 shadow">
@@ -12115,6 +12214,11 @@ export default function App() {
                                       height={9}
                                     />
                                   )}
+                                </span>
+                              )}
+                              {getDriverTla(item.driver) && (
+                                <span className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-[3px] border border-amber-400/55 bg-[#09101c]/95 px-1.5 py-[1px] font-mono text-[8.5px] font-black leading-none tracking-[0.14em] text-[#facc15] shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                                  {getDriverTla(item.driver)}
                                 </span>
                               )}
                             </div>
