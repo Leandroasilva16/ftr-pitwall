@@ -1720,6 +1720,72 @@ function getTireCountForScenario(scenarioId) {
   }
 }
 
+function getPitTireSummary(pitTireCount, nextRaceRow) {
+  if (pitTireCount <= 0) {
+    return {
+      label: 'Manter os Pneus',
+      textClass: 'text-white',
+      iconClasses: [],
+    };
+  }
+
+  const allMetas = TIRE_CORNERS.map(({ key }) => nextRaceRow?.startTireMeta?.[key] || { mode: 'new' });
+  const changedMetas = allMetas.filter((m) => m.mode !== 'keep');
+  const sourceMetas = changedMetas.length > 0 ? changedMetas : allMetas;
+
+  const classify = (m) => {
+    if (m.mode === 'wet') return 'wet';
+    if (m.mode === 'used') return 'used';
+    if (m.mode === 'new' && m.compound === 'soft') return 'soft';
+    if (m.mode === 'new' && m.compound === 'hard') return 'hard';
+    return 'dry';
+  };
+
+  const TYPE_META = {
+    soft: { sg: 'Macio', pl: 'Macios', icon: 'text-rose-400', text: 'text-rose-300' },
+    hard: { sg: 'Duro', pl: 'Duros', icon: 'text-slate-200', text: 'text-white' },
+    dry: { sg: 'Seco', pl: 'Secos', icon: 'text-[#22c55e]', text: 'text-white' },
+    wet: { sg: 'Chuva', pl: 'Chuva', icon: 'text-sky-400', text: 'text-sky-300' },
+    used: { sg: 'Usado', pl: 'Usados', icon: 'text-amber-400', text: 'text-amber-300' },
+  };
+
+  const counts = {};
+  const classifiedList = [];
+  sourceMetas.slice(0, pitTireCount).forEach((m) => {
+    const t = classify(m);
+    counts[t] = (counts[t] || 0) + 1;
+    classifiedList.push(t);
+  });
+  while (classifiedList.length < pitTireCount) {
+    const fallbackType = classifiedList[0] || 'dry';
+    counts[fallbackType] = (counts[fallbackType] || 0) + 1;
+    classifiedList.push(fallbackType);
+  }
+
+  const types = Object.keys(counts);
+  const noun = pitTireCount === 1 ? 'Pneu' : 'Pneus';
+  let detailStr = '';
+  let textClass = 'text-white';
+
+  if (types.length === 1) {
+    const onlyType = types[0];
+    const meta = TYPE_META[onlyType];
+    detailStr = pitTireCount === 1 ? meta.sg : meta.pl;
+    textClass = meta.text;
+  } else {
+    detailStr = types
+      .map((t) => `${counts[t]} ${counts[t] === 1 ? TYPE_META[t].sg : TYPE_META[t].pl}`)
+      .join(' + ');
+    textClass = counts.used > 0 ? 'text-amber-300' : 'text-white';
+  }
+
+  return {
+    label: `${pitTireCount} ${noun} (${detailStr})`,
+    textClass,
+    iconClasses: classifiedList.map((t) => TYPE_META[t].icon),
+  };
+}
+
 function calculatePitStopDetails({
   scenarioId,
   params,
@@ -6974,17 +7040,7 @@ export default function App() {
                           const nextRaceRow = enrichedSchedule.find(
                             (r) => r.type === 'race' && r.stintNum === row.stintNum + 1
                           );
-                          const usedPitTireCount = TIRE_CORNERS.filter(
-                            ({ key }) => nextRaceRow?.startTireMeta?.[key]?.mode === 'used'
-                          ).length;
-                          const tireLabelText =
-                            pitTireCount <= 0
-                              ? 'Manter'
-                              : usedPitTireCount === pitTireCount
-                                ? `${pitTireCount} Troca${pitTireCount > 1 ? 's' : ''} (Usado${pitTireCount > 1 ? 's' : ''})`
-                                : usedPitTireCount > 0
-                                  ? `${pitTireCount} Trocas (${usedPitTireCount} Usado${usedPitTireCount > 1 ? 's' : ''})`
-                                  : `${pitTireCount} Troca${pitTireCount > 1 ? 's' : ''}`;
+                          const pitTireSummary = getPitTireSummary(pitTireCount, nextRaceRow);
                           return (
                             <div className="relative pl-4">
                               <div
@@ -7068,15 +7124,15 @@ export default function App() {
                                     <div className="flex items-center gap-1.5 rounded-lg border border-slate-700/70 bg-[#0f172a]/65 px-2 py-1.5 min-w-0">
                                       <Disc className="h-3.5 w-3.5 shrink-0 text-amber-300" />
                                       <div className="min-w-0 leading-tight">
-                                        <div className={`truncate text-[10px] font-extrabold ${usedPitTireCount > 0 ? 'text-amber-300' : 'text-white'}`}>
-                                          {tireLabelText}
+                                        <div className={`truncate text-[10px] font-extrabold ${pitTireSummary.textClass}`}>
+                                          {pitTireSummary.label}
                                         </div>
-                                        {pitTireCount > 0 && (
+                                        {pitTireSummary.iconClasses.length > 0 && (
                                           <div className="mt-0.5 flex items-center gap-0.5">
-                                            {Array.from({ length: pitTireCount }).map((_, ti) => (
+                                            {pitTireSummary.iconClasses.map((iconCls, ti) => (
                                               <Disc
                                                 key={`m-pt-${ti}`}
-                                                className={`h-2.5 w-2.5 ${ti < usedPitTireCount ? 'text-amber-400' : 'text-[#22c55e]'}`}
+                                                className={`h-2.5 w-2.5 ${iconCls}`}
                                               />
                                             ))}
                                           </div>
@@ -9477,17 +9533,7 @@ export default function App() {
                                   const nextRaceRow = enrichedSchedule.find(
                                     (r) => r.type === 'race' && r.stintNum === row.stintNum + 1
                                   );
-                                  const usedPitTireCount = TIRE_CORNERS.filter(
-                                    ({ key }) => nextRaceRow?.startTireMeta?.[key]?.mode === 'used'
-                                  ).length;
-                                  const tireLabelText =
-                                    pitTireCount <= 0
-                                      ? 'Manter'
-                                      : usedPitTireCount === pitTireCount
-                                        ? `${pitTireCount} Troca${pitTireCount > 1 ? 's' : ''} (Usado${pitTireCount > 1 ? 's' : ''})`
-                                        : usedPitTireCount > 0
-                                          ? `${pitTireCount} Trocas (${usedPitTireCount} Usado${usedPitTireCount > 1 ? 's' : ''})`
-                                          : `${pitTireCount} Troca${pitTireCount > 1 ? 's' : ''}`;
+                                  const pitTireSummary = getPitTireSummary(pitTireCount, nextRaceRow);
                                   return (
                                     <tr>
                                       <td colSpan={stintMode === 'race' ? 7 : 7} className="p-0">
@@ -9573,15 +9619,15 @@ export default function App() {
                                                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                                                   <Disc className="h-3.5 w-3.5 shrink-0 text-amber-300" />
                                                   <span className="font-sans text-slate-300">Pneus:</span>
-                                                  <strong className={usedPitTireCount > 0 ? 'text-amber-300' : 'text-white'}>
-                                                    {tireLabelText}
+                                                  <strong className={pitTireSummary.textClass}>
+                                                    {pitTireSummary.label}
                                                   </strong>
-                                                  {pitTireCount > 0 && (
+                                                  {pitTireSummary.iconClasses.length > 0 && (
                                                     <span className="inline-flex items-center gap-0.5">
-                                                      {Array.from({ length: pitTireCount }).map((_, ti) => (
+                                                      {pitTireSummary.iconClasses.map((iconCls, ti) => (
                                                         <Disc
                                                           key={`d-pt-${ti}`}
-                                                          className={`h-3 w-3 ${ti < usedPitTireCount ? 'text-amber-400' : 'text-[#22c55e]'}`}
+                                                          className={`h-3 w-3 ${iconCls}`}
                                                         />
                                                       ))}
                                                     </span>
@@ -10158,17 +10204,7 @@ export default function App() {
                           const nextRaceRow = enrichedSchedule.find(
                             (r) => r.type === 'race' && r.stintNum === row.stintNum + 1
                           );
-                          const usedPitTireCount = TIRE_CORNERS.filter(
-                            ({ key }) => nextRaceRow?.startTireMeta?.[key]?.mode === 'used'
-                          ).length;
-                          const tireLabelText =
-                            pitTireCount <= 0
-                              ? 'Manter'
-                              : usedPitTireCount === pitTireCount
-                                ? `${pitTireCount} Troca${pitTireCount > 1 ? 's' : ''} (Usado${pitTireCount > 1 ? 's' : ''})`
-                                : usedPitTireCount > 0
-                                  ? `${pitTireCount} Trocas (${usedPitTireCount} Usado${usedPitTireCount > 1 ? 's' : ''})`
-                                  : `${pitTireCount} Troca${pitTireCount > 1 ? 's' : ''}`;
+                          const pitTireSummary = getPitTireSummary(pitTireCount, nextRaceRow);
                           return (
                             <div className="relative pl-4">
                               <div
@@ -10252,15 +10288,15 @@ export default function App() {
                                     <div className="flex items-center gap-1.5 rounded-lg border border-slate-700/70 bg-[#0f172a]/65 px-2 py-1.5 min-w-0">
                                       <Disc className="h-3.5 w-3.5 shrink-0 text-amber-300" />
                                       <div className="min-w-0 leading-tight">
-                                        <div className={`truncate text-[10px] font-extrabold ${usedPitTireCount > 0 ? 'text-amber-300' : 'text-white'}`}>
-                                          {tireLabelText}
+                                        <div className={`truncate text-[10px] font-extrabold ${pitTireSummary.textClass}`}>
+                                          {pitTireSummary.label}
                                         </div>
-                                        {pitTireCount > 0 && (
+                                        {pitTireSummary.iconClasses.length > 0 && (
                                           <div className="mt-0.5 flex items-center gap-0.5">
-                                            {Array.from({ length: pitTireCount }).map((_, ti) => (
+                                            {pitTireSummary.iconClasses.map((iconCls, ti) => (
                                               <Disc
                                                 key={`m2-pt-${ti}`}
-                                                className={`h-2.5 w-2.5 ${ti < usedPitTireCount ? 'text-amber-400' : 'text-[#22c55e]'}`}
+                                                className={`h-2.5 w-2.5 ${iconCls}`}
                                               />
                                             ))}
                                           </div>
